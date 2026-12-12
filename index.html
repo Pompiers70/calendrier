@@ -402,12 +402,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.0</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.1</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v7.0</p>
+  <p class="sub">Calendriers des pompiers · v7.1</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -2491,7 +2491,6 @@ function streetHTML(){
    +'<h2 style="margin-top:4px">'+esc(s.nom)+'</h2>'
    +'<div class="seg" role="group" aria-label="Village de cette rue">'+VILLAGES.map(function(x){return seg(x);}).join('')+'</div>'
    +'<p class="sum"><b>'+eur(sum)+'</b> · '+pl(n,'vendu','vendus')+'</p>'
-   +'<div class="lks" style="margin:0 0 14px">'+linkBtns(addrQ(id,''),'Voir la rue sur le plan','Waze')+'</div>'
    +'<form class="addn" data-f="addnum"><input type="text" id="newnum" placeholder="Ajouter un numéro (ex. : 8)" autocomplete="off" aria-label="Numéro à ajouter"><button class="btn red" type="submit">Ajouter</button></form>'
    +'<div class="quick" style="margin:10px 0 0"><button type="button" data-a="quickadd" data-v="1-10">1 à 10</button><button type="button" data-a="quickadd" data-v="1-20">1 à 20</button><button type="button" data-a="quickadd" data-v="1-30">1 à 30</button><button type="button" data-a="quickadd" data-v="1-50">1 à 50</button></div>'
    +'<p class="hint">Ou tape un numéro, une liste (2, 4, 6) ou une série (1-20). Appartement : 12 A ou 12 app 3.</p>'
@@ -2534,10 +2533,9 @@ function carteHTML(){
   var f=state.filter;
   function seg(v,l){return '<button type="button" data-a="filter" data-v="'+v+'" aria-pressed="'+(f===v)+'">'+l+'</button>';}
   var rows=visibleStreets().filter(function(s){return f==='tous'||villageOf(s.id)===f;}).map(function(s){
-    return '<div class="mc"><span class="rn" data-a="mapzoom" data-id="'+s.id+'" role="button" style="cursor:pointer">'+esc(s.nom)+'<small>'+villageOf(s.id)+' · voir sur la carte</small></span><div class="lks">'+linkBtns(addrQ(s.id,''),'Voir le plan','Waze')+'</div></div>';}).join('');
+    return '<div class="mc" data-a="mapzoom" data-id="'+s.id+'" role="button" style="cursor:pointer"><span class="rn" data-a="mapzoom" data-id="'+s.id+'">'+esc(s.nom)+'<small>'+villageOf(s.id)+' · voir sur la carte</small></span></div>';}).join('');
   return '<h2 style="margin-top:14px">Carte</h2>'
    +mapBlock()
-   +(GEO?'':'<div class="mc"><span class="rn">Mairie<small>22 Rue des Trois Fontaines, Crevans</small></span><div class="lks">'+linkBtns(MAIRIE_Q,'Voir le plan','Waze')+'</div></div>')
    +segFilter(seg)
    +'<h2>Rues et lieux-dits</h2>'+rows;
 }
