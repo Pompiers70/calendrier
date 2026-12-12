@@ -388,6 +388,8 @@ input[type=text]{width:100%}
 .pacc{fill:rgba(26,115,232,.14); stroke:rgba(26,115,232,.35); stroke-width:1}
 .pcone{fill:rgba(26,115,232,.38)}
 .mapzoom #locbtn{font-size:22px}
+.carbtn{width:100%; min-height:56px; margin:0 0 10px; border:0; border-radius:12px; background:#1a73e8; color:#fff; font:700 21px var(--font-display); text-transform:uppercase; cursor:pointer}
+.navl{display:grid; gap:8px; margin:12px 0 4px}.navl button{min-height:54px; border-radius:12px; border:2px solid var(--line); background:var(--surface); color:inherit; font-size:18px; font-weight:700; text-align:left; padding:8px 14px; cursor:pointer}.navl button small{display:block; font-weight:400; font-size:14px; color:var(--muted)}.navl button.last{border-color:#1a73e8}
 .mapzoom #locbtn[aria-pressed=true]{background:#1a73e8; color:#fff}
 #inh{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(84px + env(safe-area-inset-bottom,0px)); z-index:31; background:var(--fg); color:var(--bg); padding:8px 8px 8px 18px; border-radius:999px; font-weight:600; display:flex; align-items:center; gap:14px; max-width:92%}
 #inh button{border:0; border-radius:999px; background:#7c5cbf; color:#fff; font-weight:700; font-size:16px; padding:10px 22px; min-height:44px}
@@ -581,11 +583,56 @@ function mapDraw(){
   $('#mg').innerHTML=h; posDraw();
 }
 function mapZoom(f,cx,cy){var vb=mp.vb, fullW=fullVB()[2], nw=Math.max(50,Math.min(fullW*1.3,vb[2]*f)), nh=nw/ASPECT, fx=(cx-vb[0])/vb[2], fy=(cy-vb[1])/vb[3]; mp.vb=[cx-fx*nw,cy-fy*nh,nw,nh];}
+/* repasses en voiture : ouvre Waze, Plans, Google Maps ou une autre appli de navigation (visible sur CarPlay) */
+var NAVAPPS=[
+ {k:'waze',n:'Waze',d:'Une maison à la fois, la plus proche'},
+ {k:'plans',n:'Plans (Apple)',d:'Une maison à la fois, la plus proche'},
+ {k:'gmaps',n:'Google Maps',d:'Jusqu\'à 9 maisons d\'un coup, dans l\'ordre'},
+ {k:'tomtom',n:'TomTom GO',d:'Une maison à la fois, la plus proche'},
+ {k:'sygic',n:'Sygic',d:'Une maison à la fois, la plus proche'},
+ {k:'autre',n:'Autre appli (Coyote…)',d:'Copie l\'adresse, tu la colles dans ton appli'}];
+function repList(){var now=Date.now(), ok=[], tot=0;
+  Object.keys(state.ventes||{}).forEach(function(k){var r=state.ventes[k]; if(!r||r.statut!=='repasse')return; var c=DATA[r.rue]&&DATA[r.rue][r.numero]; if(!c)return; tot++;
+    var last=r.rep&&r.rep.length?r.rep[r.rep.length-1]:0; if(last&&now-last<REP_GAP)return;
+    var s=streetById(r.rue); ok.push({r:r,lat:c[0],lon:c[1],adr:r.numero+' '+(s?s.nom:r.rueNom||'')+', '+villageOf(r.rue)});});
+  return {ok:ok,tot:tot};}
+function kmD(a,b,c,d){var x=(d-b)*Math.cos((a+c)*Math.PI/360), y=c-a; return Math.sqrt(x*x+y*y)*111.32;}
+function repOrder(L,from){var out=[], rest=L.slice(), cur=from||(rest[0]&&[rest[0].lat,rest[0].lon]);
+  while(rest.length){var bi=0,bd=1e9; rest.forEach(function(h,i){var dd=kmD(cur[0],cur[1],h.lat,h.lon); if(dd<bd){bd=dd; bi=i;}}); var h=rest.splice(bi,1)[0]; out.push(h); cur=[h.lat,h.lon];}
+  return out;}
+function navLast(){try{return localStorage.getItem('navapp')||'';}catch(e){return '';}}
+function carDlg(){var R=repList(), old=$('#dlg'); if(old)old.remove();
+  if(!R.ok.length){toast(R.tot?'Les repasses ont toutes été notées il y a moins d\'1 h : attends un peu.':'Aucune repasse à faire pour l\'instant.',3500); return;}
+  var last=navLast(), apps=NAVAPPS.slice().sort(function(a,b){return (b.k===last)-(a.k===last);});
+  var d=document.createElement('div'); d.id='dlg'; d.className='dlg';
+  d.innerHTML='<div class="dlgbox" role="dialog" aria-modal="true"><h3>Repasses en voiture</h3><p>'+R.ok.length+' maison'+(R.ok.length>1?'s':'')+' à repasser. Choisis ton appli de navigation : elle s\'affiche sur l\'écran CarPlay avec ta position.</p><div class="navl">'
+   +apps.map(function(a){return '<button type="button" data-a="navgo" data-k="'+a.k+'"'+(a.k===last?' class="last"':'')+'>'+esc(a.n)+(a.k===last?' ✓':'')+'<small>'+esc(a.d)+'</small></button>';}).join('')
+   +'</div><p class="hint">Si l\'appli n\'est pas installée sur ton téléphone, rien ne s\'ouvre : choisis-en une autre. Ne touche pas au téléphone en roulant.</p><button type="button" class="primary" data-a="dlgno">Fermer</button></div>';
+  document.body.appendChild(d);}
+function navGo(k){try{localStorage.setItem('navapp',k);}catch(e){}
+  var dg=$('#dlg'); if(dg)dg.remove();
+  var go=function(from){var L=repOrder(repList().ok,from); if(!L.length){toast('Aucune repasse à faire pour l\'instant.'); return;}
+    var h=L[0], ll=h.lat+','+h.lon, url='';
+    if(k==='waze')url='https://waze.com/ul?ll='+ll+'&navigate=yes';
+    else if(k==='plans')url='https://maps.apple.com/?daddr='+ll+'&dirflg=d';
+    else if(k==='gmaps'){var G=L.slice(0,9), dst=G[G.length-1], wp=G.slice(0,-1).map(function(x){return x.lat+','+x.lon;}).join('|');
+      url='https://www.google.com/maps/dir/?api=1&travelmode=driving'+(from?'&origin='+from[0]+','+from[1]:'')+'&destination='+dst.lat+','+dst.lon+(wp?'&waypoints='+encodeURIComponent(wp):'');
+      if(L.length>9)toast('Les 9 maisons les plus proches sont lancées. Reviens ici pour les suivantes.',4000);}
+    else if(k==='tomtom')url='tomtomgo://x-callback-url/navigate?destination='+ll;
+    else if(k==='sygic')url='com.sygic.aura://coordinate|'+h.lon+'|'+h.lat+'|drive';
+    else{var txt=h.adr; var done=function(){toast('Adresse copiée : '+txt+'. Colle-la dans ton appli de navigation.',5000);};
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,function(){toast(txt,6000);}); else toast(txt,6000); return;}
+    if(k!=='gmaps')toast('Direction : '+h.adr,3000);
+    location.href=url;};
+  if(POS)go([POS.lat,POS.lon]);
+  else if(navigator.geolocation)navigator.geolocation.getCurrentPosition(function(p){go([p.coords.latitude,p.coords.longitude]);},function(){go(null);},{enableHighAccuracy:true,maximumAge:30000,timeout:6000});
+  else go(null);}
 function mapBlock(){
   var chips='<div class="mapchips" role="group" aria-label="Zoomer sur une rue"><button type="button" data-a="mapzoom" aria-pressed="'+(!mp.sel)+'">Tout voir</button>'+mapStreets().map(function(s){return '<button type="button" data-a="mapzoom" data-id="'+s.id+'" aria-pressed="'+(mp.sel===s.id)+'">'+esc(s.nom)+'</button>';}).join('')+'</div>';
   var box='<div class="mapbox"><svg id="mapsvg" viewBox="0 0 600 500" role="img" aria-label="Plan des maisons de la tournée">'+(GEO?'<g id="bgt"></g>':BGIMG)+'<g id="mg"></g><g id="mpos"></g></svg><div class="mapcredit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div><div class="mapzoom"><button type="button" data-a="mapin" aria-label="Zoomer">+</button><button type="button" data-a="mapout" aria-label="Dézoomer">−</button><button type="button" data-a="locate" id="locbtn" aria-label="Ma position" aria-pressed="'+(!!POSW)+'">◎</button></div></div>';
   var drawn=0,total=0; visibleStreets().forEach(function(s){streetNums(s.id).forEach(function(n){total++; if(DATA[s.id]&&DATA[s.id][n])drawn++;});});
-  return chips+box
+  var nrep=GEO?repList().tot:0;
+  return (nrep?'<button type="button" class="carbtn" data-a="carnav">🚗 Repasses en voiture ('+nrep+')</button>':'')+chips+box
    +'<div class="legend" style="margin:10px 0 0"><span><i class="l-libre"></i>Non visitée</span><span><i class="l-vendu"></i>Vendu</span><span><i class="l-repasse"></i>Repasse</span><span><i class="l-refus"></i>Refus</span><span><i class="l-inhab"></i>Inhabitée</span><span><i class="l-boite"></i>Boîte aux lettres</span></div>'
    +'<p class="hint">Touche une maison pour voir son numéro et remplir la vente. Pince l\'écran ou utilise + et − pour zoomer.</p>'+(canCreate()&&GEO?'<p class="hint">Administrateur : appuie longtemps sur la carte pour ajouter une maison d\'un autre village à ta tournée.</p>':'')
    +'<p class="note" style="margin:0 0 10px">'+(GEO?'Fond de carte : © OpenStreetMap (nécessite une connexion).':'Fond de carte : contributeurs OpenStreetMap, images fixes (elles deviennent floues en zoomant très près).')+'</p>'
@@ -934,7 +981,7 @@ function tilesSvg(vb){
 }
 
 /* recherche et téléchargement des adresses */
-var DBG=[], VERSION='6.2';
+var DBG=[], VERSION='6.3';
 function fetchJ(url,ms){var c=new AbortController(), t=setTimeout(function(){c.abort();},ms||15000); return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t); if(!r.ok){DBG.push(url.split('?')[0].replace('https://','')+' → http '+r.status); throw new Error('http'+r.status);} return r;},function(e){clearTimeout(t); DBG.push(url.split('?')[0].replace('https://','')+' → '+((e&&(e.message||e.name))||'erreur')); throw e;});}
 var DB=null, DBP=null, HAMS=[], HAMK={};
 function loadDB(){
@@ -2484,6 +2531,8 @@ document.addEventListener('click',function(e){
   if(a==='tab'){if(state.view===t.dataset.v&&state.view==='tournee')state.street=null; state.prune=false; state.view=t.dataset.v; closeSheet(); render(); window.scrollTo(0,0);}
   else if(a==='mapdot'){if(!mp.moved){openSheet(t.dataset.s,t.dataset.n); mp.from=t.dataset.s;}}
   else if(a==='mapzoom'){if(mp.moved)return; var zid=t.dataset.id||null; if(zid&&mp.sel===zid)zid=null; mp.sel=zid; mp.vb=zid?streetVB(zid):fullVB(); render(); if(t.closest('.mc')){var ms=$('#mapsvg'); if(ms)ms.scrollIntoView({block:'center'});}}
+  else if(a==='carnav')carDlg();
+  else if(a==='navgo')navGo(t.dataset.k);
   else if(a==='locate'){if(POSW!=null)posStop(); else posStart();}
   else if(a==='mapin'||a==='mapout'){var v0=mp.vb||fullVB(); mp.vb=v0; mapZoom(a==='mapin'?.5:2, v0[0]+v0[2]/2, v0[1]+v0[3]/2); mapDraw();}
   else if(a==='street'){state.street=t.dataset.id; state.prune=false; render(); window.scrollTo(0,0);}
