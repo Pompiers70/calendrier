@@ -402,12 +402,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v6.9</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.0</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v6.9</p>
+  <p class="sub">Calendriers des pompiers · v7.0</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -722,7 +722,7 @@ var NAVAPPS=[
  {k:'tomtom',n:'TomTom GO',d:'Une maison à la fois, la plus proche'},
  {k:'sygic',n:'Sygic',d:'Une maison à la fois, la plus proche'},
  {k:'autre',n:'Autre appli (Coyote…)',d:'Copie l\'adresse, tu la colles dans ton appli'}];
-var CARRUN=(function(){try{return JSON.parse(localStorage.getItem('carrun')||'null');}catch(e){return null;}})();
+var CARRUN=null; try{localStorage.removeItem('carrun');}catch(e){}
 function carRunSet(v){CARRUN=v; try{if(v)localStorage.setItem('carrun',JSON.stringify(v)); else localStorage.removeItem('carrun');}catch(e){}}
 /* guidage auto : dès que les maisons envoyées au GPS sont toutes notées, on relance vers les suivantes */
 function carAfter(id,lat,lon,wait){if(!CARRUN)return; var l=CARRUN.left.filter(function(x){return x!==id;}); if(l.length===CARRUN.left.length)return;
@@ -754,7 +754,7 @@ function mapBlock(){
   var box='<div class="mapbox"><svg id="mapsvg" viewBox="0 0 600 500" role="img" aria-label="Plan des maisons de la tournée">'+(GEO?'<g id="bgt"></g>':BGIMG)+'<g id="mg"></g><g id="msec"></g><g id="mpos"></g></svg><div class="mapcredit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div><div class="mapzoom"><button type="button" data-a="mapin" aria-label="Zoomer">+</button><button type="button" data-a="mapout" aria-label="Dézoomer">−</button><button type="button" data-a="locate" id="locbtn" aria-label="Ma position" aria-pressed="'+(!!POSW)+'">◎</button></div></div>';
   var drawn=0,total=0; visibleStreets().forEach(function(s){streetNums(s.id).forEach(function(n){total++; if(DATA[s.id]&&DATA[s.id][n])drawn++;});});
   var nrep=GEO?repList(true).tot:0;
-  return (GEO?'<button type="button" class="carbtn" data-a="carnav">🚗 En voiture'+(nrep?' · '+nrep+' repasse'+(nrep>1?'s':''):'')+'</button>'+secBar():'')+chips+box
+  return chips+box
    +'<div class="legend" style="margin:10px 0 0"><span><i class="l-libre"></i>Non visitée</span><span><i class="l-vendu"></i>Vendu</span><span><i class="l-repasse"></i>Repasse</span><span><i class="l-refus"></i>Refus</span><span><i class="l-inhab"></i>Inhabitée</span><span><i class="l-boite"></i>Boîte aux lettres</span></div>'
    +'<p class="hint">Touche une maison pour voir son numéro et remplir la vente. Pince l\'écran ou utilise + et − pour zoomer.</p>'+(canCreate()&&GEO?'<p class="hint">Administrateur : appuie longtemps sur la carte pour ajouter une maison d\'un autre village à ta tournée.</p>':'')
    +'<p class="note" style="margin:0 0 10px">'+(GEO?'Fond de carte : © OpenStreetMap (nécessite une connexion).':'Fond de carte : contributeurs OpenStreetMap, images fixes (elles deviennent floues en zoomant très près).')+'</p>'
@@ -2614,7 +2614,7 @@ function saveSheet(){
   if((st==='repasse'||st==='boite')&&$('#f-rnom')){rec.nom=$('#f-rnom').value.trim(); if(rec.nom)setNom(nomKey(S.rue,S.numero),rec.nom);}
   if(rp.length)rec.rep=rp;
   var cc=DATA[rec.rue]&&DATA[rec.rue][rec.numero];
-  putVente(rec); closeSheet(); toast(msg,ms); if(popBox)boiteDlg(); mapAfter(); var relaunch=cc?carAfter(rid(rec.rue,rec.numero),cc[0],cc[1],popBox):false; if(back&&!relaunch&&!popBox)setTimeout(carDlg,700);
+  putVente(rec); closeSheet(); toast(msg,ms); if(popBox)boiteDlg(); mapAfter(); 
 }
 function armed(btn,ms){if(btn.dataset.armed)return true; btn.dataset.armed='1'; btn.dataset.old=btn.textContent; btn.textContent='Touche encore pour confirmer';
   setTimeout(function(){if(btn.isConnected){delete btn.dataset.armed; btn.textContent=btn.dataset.old;}},ms||3500); return false;}
