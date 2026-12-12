@@ -402,12 +402,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v6.6</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v6.7</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v6.6</p>
+  <p class="sub">Calendriers des pompiers · v6.7</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -542,16 +542,26 @@ function posStop(){
   window.removeEventListener('deviceorientationabsolute',posHead,true); window.removeEventListener('deviceorientation',posHead,true);
   posDraw(); var b=$('#locbtn'); if(b)b.setAttribute('aria-pressed','false');
 }
-function posStart(){
-  if(!navigator.geolocation){toast('Position indisponible sur cet appareil'); return;}
+function posPref(){try{return localStorage.getItem('poson');}catch(e){return null;}}
+function posPrefSet(v){try{localStorage.setItem('poson',v);}catch(e){}}
+/* position : une fois activée, elle se rallume toute seule à chaque ouverture */
+function posAuto(){if(POSW!=null)return; var p=posPref(); if(p==='1')posStart(true); else if(p==null&&!posAuto.asked){posAuto.asked=true; setTimeout(function(){if(!$('#dlg'))posAskDlg();},900);}}
+function posAskDlg(){showDlg('<h3>Ta position</h3><p>Pour te voir sur la carte et calculer le trajet en voiture, l\'appli a besoin de ta position.</p>'
+  +'<p class="hint">Tu l\'actives une seule fois : elle se rallumera toute seule à chaque ouverture de l\'appli. Ta position reste sur ton téléphone, elle n\'est envoyée à personne.</p>'
+  +'<p class="hint">Ton téléphone va ensuite te demander l\'autorisation : choisis <b>« Autoriser lorsque l\'app est active »</b> (ou « Autoriser »).</p>'
+  +'<button type="button" class="primary" data-a="posyes">Activer ma position</button>'
+  +'<button type="button" data-a="posno" style="width:100%;min-height:48px;margin-top:8px;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:inherit;font-size:16px;font-weight:700;cursor:pointer">Plus tard</button>'
+  +'<p class="hint" style="margin-top:8px">Tu pourras aussi l\'activer plus tard avec le bouton ◎ sur la carte.</p>');}
+function posStart(auto){
+  if(!navigator.geolocation){if(!auto)toast('Position indisponible sur cet appareil'); return;}
   var first=true;
   POSW=navigator.geolocation.watchPosition(function(p){
     POS={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};
     if(!POSOR&&p.coords.heading!=null&&!isNaN(p.coords.heading)&&(p.coords.speed||0)>0.7)POSH=p.coords.heading;
     if(first){first=false; var xy=pxy([POS.lat,POS.lon]), vb=mp.vb||fullVB(), w=Math.min(vb[2],260), h=w/ASPECT;
-      var f=fullVB(); if(xy[0]>f[0]-400&&xy[0]<f[0]+f[2]+400&&xy[1]>f[1]-400&&xy[1]<f[1]+f[3]+400){mp.vb=[xy[0]-w/2,xy[1]-h/2,w,h]; mapDraw();} else {toast('Tu es loin de la tournée'); posDraw();}}
+      var f=fullVB(); if(xy[0]>f[0]-400&&xy[0]<f[0]+f[2]+400&&xy[1]>f[1]-400&&xy[1]<f[1]+f[3]+400){mp.vb=[xy[0]-w/2,xy[1]-h/2,w,h]; mapDraw();} else {if(!auto)toast('Tu es loin de la tournée'); posDraw();}}
     else posDraw();
-  },function(er){posStop(); toast(er&&er.code===1?'Autorise la position dans les réglages du téléphone':'Position introuvable pour l’instant');},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+  },function(er){posStop(); if(er&&er.code===1){posPrefSet('0'); toast('Position refusée : autorise-la dans Réglages > Confidentialité > Service de localisation, puis touche ◎ sur la carte.',6000);} else if(!auto)toast('Position introuvable pour l’instant');},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
   var go=function(){window.addEventListener('deviceorientationabsolute',posHead,true); window.addEventListener('deviceorientation',posHead,true);};
   try{
     go();
@@ -1059,7 +1069,7 @@ function tilesSvg(vb){
 }
 
 /* recherche et téléchargement des adresses */
-var DBG=[], VERSION='6.6';
+var DBG=[], VERSION='6.7';
 function fetchJ(url,ms){var c=new AbortController(), t=setTimeout(function(){c.abort();},ms||15000); return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t); if(!r.ok){DBG.push(url.split('?')[0].replace('https://','')+' → http '+r.status); throw new Error('http'+r.status);} return r;},function(e){clearTimeout(t); DBG.push(url.split('?')[0].replace('https://','')+' → '+((e&&(e.message||e.name))||'erreur')); throw e;});}
 var DB=null, DBP=null, HAMS=[], HAMK={};
 function loadDB(){
@@ -2411,7 +2421,7 @@ function render(){
   else if(state.view==='carte')m.innerHTML=carteHTML();
   else m.innerHTML=totauxHTML();
   if(state.view==='carte')mapDraw();
-  setSync(state.sync);
+  setSync(state.sync); posAuto();
 }
 function totals(){var t={};VILLAGES.forEach(function(v){t[v]={especes:0,cheque:0,nd:0,n:0};});
   Object.keys(state.ventes).forEach(function(k){var r=state.ventes[k]; if(r.statut!=='vendu')return;
@@ -2619,7 +2629,9 @@ document.addEventListener('click',function(e){
   else if(a==='csno')secOff();
   else if(a==='csgo'){var hh=CARL[+t.dataset.i], dg1=$('#dlg'); if(dg1)dg1.remove(); if(hh)openSheet(hh.rue,hh.n);}
   else if(a==='csedit'){var dg0=$('#dlg'); if(dg0)dg0.remove(); if(CARSEC){CARSEC.edit=true; CARSEC.on=false; render();}}
-  else if(a==='locate'){if(POSW!=null)posStop(); else posStart();}
+  else if(a==='locate'){if(POSW!=null){posStop(); posPrefSet('0');} else {posPrefSet('1'); posStart();}}
+  else if(a==='posyes'){var dp=$('#dlg'); if(dp)dp.remove(); posPrefSet('1'); posStart();}
+  else if(a==='posno'){var dq=$('#dlg'); if(dq)dq.remove(); posPrefSet('0');}
   else if(a==='mapin'||a==='mapout'){var v0=mp.vb||fullVB(); mp.vb=v0; mapZoom(a==='mapin'?.5:2, v0[0]+v0[2]/2, v0[1]+v0[3]/2); mapDraw();}
   else if(a==='street'){state.street=t.dataset.id; state.prune=false; render(); window.scrollTo(0,0);}
   else if(a==='back'){state.street=null; state.prune=false; render(); window.scrollTo(0,0);}
