@@ -202,6 +202,7 @@ tfoot td{font-weight:700; border-bottom:0}
 .mdot.libre{fill:var(--surface); stroke:var(--fg)}
 .mdot.vendu{fill:var(--ok); stroke:var(--ok)}
 .mdot.repasse{fill:var(--warn-bg); stroke:var(--warn)}
+.sgdot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .mdot.refus{fill:var(--off-bg); stroke:var(--muted)}
 .rcase{fill:none; stroke:var(--roadcase); stroke-linecap:round; stroke-linejoin:round}
 .road{fill:none; stroke:var(--road); stroke-linecap:round; stroke-linejoin:round}
@@ -402,12 +403,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.1</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.2</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v7.1</p>
+  <p class="sub">Calendriers des pompiers · v7.2</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -602,13 +603,14 @@ function mapDraw(){
   [['rcase',rw+2],['road',rw]].forEach(function(k){Object.keys(DATA).forEach(function(id){
     var L=roadLine(id); if(L.length<2||inBG(L))return;
     h+='<path class="'+k[0]+'" d="M'+L.map(function(q){return q[0].toFixed(1)+' '+q[1].toFixed(1);}).join('L')+'" stroke-width="'+(k[1]*u).toFixed(2)+'"'+(mp.sel&&mp.sel!==id?' opacity=".3"':'')+'/>';});});
+  var selP=SE.sel&&!SE.edit&&secById(SE.sel)?secXY(secById(SE.sel)):null;
   mapStreets().forEach(function(s){
     var id=s.id, pts=mapPts(id); if(!pts.length)return;
     var g='<g'+(mp.sel&&mp.sel!==id?' opacity=".3"':'')+'>', cx=0, ytop=1e9;
     pts.forEach(function(p){
       var r=state.ventes[rid(id,p.n)], st=r&&STAT[r.statut]?r.statut:'libre', X=p.x.toFixed(1), Y=p.y.toFixed(1);
       cx+=p.x; ytop=Math.min(ytop,p.y);
-      g+='<g data-a="mapdot" data-s="'+id+'" data-n="'+esc(p.n)+'"><circle cx="'+X+'" cy="'+Y+'" r="'+(hit*u).toFixed(2)+'" fill="transparent"/><circle class="mdot '+st+'" cx="'+X+'" cy="'+Y+'" r="'+(rpx*u).toFixed(2)+'" stroke-width="'+sw.toFixed(2)+'"/>';
+      g+='<g data-a="mapdot" data-s="'+id+'" data-n="'+esc(p.n)+'"'+(selP&&!inPoly(p.x,p.y,selP)?' opacity=".25"':'')+'><circle cx="'+X+'" cy="'+Y+'" r="'+(hit*u).toFixed(2)+'" fill="transparent"/><circle class="mdot '+st+'" cx="'+X+'" cy="'+Y+'" r="'+(rpx*u).toFixed(2)+'" stroke-width="'+sw.toFixed(2)+'"/>';
       if(showNums)g+='<text class="mlab" x="'+(p.x+(rpx+3)*u).toFixed(1)+'" y="'+(p.y+4*u).toFixed(1)+'" font-size="'+(12*u).toFixed(2)+'" stroke-width="'+(3*u).toFixed(2)+'">'+esc(shortNum(p.n))+'</text>';
       g+='</g>';});
     if(showStreets)g+='<text class="mstr" data-a="mapzoom" data-id="'+id+'" x="'+(cx/pts.length).toFixed(1)+'" y="'+(ytop-(rpx+8)*u).toFixed(1)+'" font-size="'+(12*u).toFixed(2)+'" stroke-width="'+(3*u).toFixed(2)+'">'+esc(s.nom)+'</text>';
@@ -700,7 +702,7 @@ function secBar(){if(!CARSEC)return '';
     +'<p class="hint" style="margin:0">Glisse le carré pour le déplacer, tire sur les ronds des coins pour l\'agrandir. Tu peux aussi bouger et zoomer la carte.</p></div>';
   return '<div class="secbar"><b>Secteur actif</b><div class="secbtns"><button type="button" class="go" data-a="carnav">Voir la liste</button><button type="button" data-a="csedit">Modifier</button></div><button type="button" class="lk" data-a="csno" style="background:none;border:0;padding:0;font-size:15px;color:var(--muted);cursor:pointer">Retirer le secteur</button></div>';}
 function secCount(){var e=$('#secn'); if(!e||!CARSEC)return; var n=repList().ok.length; e.textContent=n+' maison'+(n>1?'s':'')+' '+(CARSEC.libre?'à faire':'à repasser')+' dans le carré';}
-function secDraw(){var g=$('#msec'), svg=$('#mapsvg'); if(!g)return; if(!CARSEC||!mp.vb){g.innerHTML=''; return;}
+function secDrawOld(){var g=$('#msec'), svg=$('#mapsvg'); if(!g)return; if(!CARSEC||!mp.vb){g.innerHTML=''; return;}
   var u=mp.vb[2]/(svg.clientWidth||360), c=CARSEC, f=function(v){return v.toFixed(1);}, h='';
   if(!c.edit){g.innerHTML='<rect x="'+f(c.x)+'" y="'+f(c.y)+'" width="'+f(c.w)+'" height="'+f(c.h)+'" fill="rgba(26,115,232,.06)" stroke="#1a73e8" stroke-width="'+f(2*u)+'" stroke-dasharray="'+f(8*u)+' '+f(6*u)+'" pointer-events="none"/>'; return;}
   h+='<rect data-sec="m" x="'+f(c.x)+'" y="'+f(c.y)+'" width="'+f(c.w)+'" height="'+f(c.h)+'" fill="rgba(26,115,232,.14)" stroke="#1a73e8" stroke-width="'+f(3*u)+'" style="cursor:move"/>';
@@ -714,6 +716,82 @@ function secMove(e){var s=$('#mapsvg'); if(!s||!CARSEC)return; var r=s.getBoundi
     if(w.indexOf('n')>-1)y1=Math.min(y2-m,o.y+dy); else y2=Math.max(y1+m,y2+dy);
     c.x=x1; c.y=y1; c.w=x2-x1; c.h=y2-y1;}
   secDraw();}
+/* ---------- secteurs : formes dessinées sur la carte (admins de caserne et admin de l'app) ---------- */
+var SE={edit:false,cur:null,vi:-1,sel:null};
+var SECPAL=['#e53935','#1e88e5','#43a047','#fb8c00','#8e24aa','#00acc1','#c0ca33','#6d4c41','#d81b60','#3949ab','#00897b','#f4511e'];
+function secs(){return (state.config&&state.config.secteurs)||[];}
+function secById(id){return secs().filter(function(s){return s.id===id;})[0]||null;}
+function canSect(){return !!GEO&&isAdm();}
+function llOf(x,y){return [LAT0-y/111320, LON0+x/(111320*KX)];}
+function secXY(s){return (s.pts||[]).map(function(c){return pxy(c);});}
+function inPoly(x,y,P){var c=false; for(var i=0,j=P.length-1;i<P.length;j=i++){var a=P[i],b=P[j]; if(((a[1]>y)!==(b[1]>y))&&(x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]))c=!c;} return c;}
+function segD(p,a,b){var dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l)):0; return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);}
+function polyNear(A,B,m){
+  for(var i=0;i<A.length;i++){if(inPoly(A[i][0],A[i][1],B))return true; for(var j=0;j<B.length;j++)if(segD(A[i],B[j],B[(j+1)%B.length])<m)return true;}
+  for(i=0;i<B.length;i++){if(inPoly(B[i][0],B[i][1],A))return true; for(j=0;j<A.length;j++)if(segD(B[i],A[j],A[(j+1)%A.length])<m)return true;}
+  return false;}
+/* couleurs : deux secteurs qui se touchent (ou presque) n'ont jamais la même */
+function secCols(){var L=secs(), P=L.map(secXY), out={};
+  L.forEach(function(s,i){var used={}; for(var j=0;j<i;j++)if(polyNear(P[i],P[j],40))used[out[L[j].id]]=1;
+    var k=0; while(used[SECPAL[k%SECPAL.length]]&&k<SECPAL.length)k++; out[s.id]=SECPAL[k%SECPAL.length];});
+  return out;}
+function secOfPt(x,y){var L=secs(); for(var i=0;i<L.length;i++)if(inPoly(x,y,secXY(L[i])))return L[i].id; return null;}
+function secHouses(s){var P=secXY(s), out=[]; Object.keys(DATA).forEach(function(id){var d=DATA[id]||{}; Object.keys(d).forEach(function(n){var p=pxy(d[n]); if(inPoly(p[0],p[1],P))out.push({rue:id,n:n});});}); return out;}
+function secStats(s){var h=secHouses(s), v=0, f=0; h.forEach(function(x){var r=state.ventes[rid(x.rue,x.n)]; if(r&&STAT[r.statut]){f++; if(r.statut==='vendu')v++;}}); return {n:h.length,f:f,v:v};}
+function secSave(){putCfg();}
+function secNew(){var vb=mp.vb||fullVB(), cx=vb[0]+vb[2]/2, cy=vb[1]+vb[3]/2, a=Math.min(vb[2],vb[3])*.2, L=secs().slice(), mx=0;
+  L.forEach(function(s){var m=/(\d+)$/.exec(s.nom||''); if(m)mx=Math.max(mx,+m[1]);});
+  var s={id:'s'+Date.now().toString(36),nom:'Secteur '+(Math.max(mx,L.length)+1),pts:[[cx-a,cy-a],[cx+a,cy-a],[cx+a,cy+a],[cx-a,cy+a]].map(function(p){return llOf(p[0],p[1]);})};
+  L.push(s); state.config.secteurs=L; SE.edit=true; SE.cur=s.id; SE.vi=-1; secSave(); render();}
+function secDel(id){state.config.secteurs=secs().filter(function(s){return s.id!==id;}); if(SE.cur===id)SE.cur=null; if(SE.sel===id)SE.sel=null; SE.vi=-1; var dg=$('#dlg'); if(dg)dg.remove(); secSave(); render();}
+function secRues(){var set={}; secs().forEach(function(s){secHouses(s).forEach(function(h){set[h.rue]=1;});}); var L=Object.keys(set);
+  if(!L.length){toast('Aucune maison dans les secteurs',2500); return;}
+  state.config.rues=L; putCfg(); mp.vb=null; toast(L.length+' rue'+(L.length>1?'s':'')+' gardée'+(L.length>1?'s':'')+' dans la tournée',3000); render();}
+function secBarHTML(){
+  var L=secs(), cols=secCols(), h='';
+  if(SE.edit&&canSect()){var c=secById(SE.cur), st=c?secStats(c):null;
+    h+='<div class="secbar" id="sgbar"><b>Secteurs</b>'
+     +(c?'<span class="sn"><i class="sgdot" style="background:'+cols[c.id]+'"></i>'+esc(c.nom)+' · '+pl(st.n,'maison','maisons')+'</span>':'<span class="sn">'+(L.length?'Touche un secteur sur la carte pour le modifier.':'Crée ton premier secteur.')+'</span>')
+     +'<div class="secbtns"><button type="button" class="go" data-a="sgnew">+ Nouveau secteur</button><button type="button" data-a="sgdone">Terminer</button></div>'
+     +(c?'<div class="secbtns"><button type="button" data-a="sgren">Renommer</button>'+(SE.vi>-1&&c.pts.length>3?'<button type="button" data-a="sgvdel">Enlever le coin</button>':'')+'<button type="button" data-a="sgdelask" style="color:#d93025">Supprimer</button></div>':'')
+     +(L.length?'<button type="button" class="lk" data-a="sgrues" style="background:none;border:0;padding:4px 0;font-size:15px;text-align:left;cursor:pointer">Garder dans la tournée seulement les rues des secteurs</button>':'')
+     +'<p class="hint" style="margin:0">Tire les ronds blancs pour bouger un coin, tire les petits + pour ajouter un coin (et faire n\'importe quelle forme), glisse l\'intérieur pour déplacer tout le secteur. Touche un coin puis « Enlever le coin » pour le retirer.</p></div>';
+    return h;}
+  if(L.length){h+='<div class="mapchips sgchips" role="group" aria-label="Secteurs"><button type="button" data-a="sgsel" aria-pressed="'+(!SE.sel)+'">Tous les secteurs</button>'
+    +L.map(function(s){var st=secStats(s); return '<button type="button" data-a="sgsel" data-id="'+s.id+'" aria-pressed="'+(SE.sel===s.id)+'"><i class="sgdot" style="background:'+cols[s.id]+'"></i>'+esc(s.nom)+' <small>'+st.f+'/'+st.n+'</small></button>';}).join('')+'</div>';}
+  if(canSect())h+='<button type="button" class="carbtn" data-a="sgedit" style="background:#455a64">✏️ '+(L.length?'Modifier les secteurs':'Créer des secteurs')+'</button>';
+  return h;}
+function secDraw(){var g=$('#msec'), svg=$('#mapsvg'); if(!g)return; var L=secs(); if(!L.length||!mp.vb){g.innerHTML=''; return;}
+  var u=mp.vb[2]/(svg.clientWidth||360), cols=secCols(), f=function(v){return v.toFixed(1);}, h='', ed=SE.edit&&canSect();
+  L.forEach(function(s){var P=secXY(s); if(P.length<3)return; var col=cols[s.id], cur=ed&&s.id===SE.cur, dim=(!ed&&SE.sel&&SE.sel!==s.id)||(ed&&!cur);
+    var d='M'+P.map(function(p){return f(p[0])+' '+f(p[1]);}).join('L')+'Z';
+    h+='<path d="'+d+'" fill="'+col+'" fill-opacity="'+(cur?.22:dim?.05:.13)+'" stroke="'+col+'" stroke-opacity="'+(dim?.45:1)+'" stroke-width="'+f((cur?3.5:2.5)*u)+'" stroke-linejoin="round"'
+      +(cur?' data-sg="m" style="cursor:move"':ed?' data-sg="s:'+s.id+'" style="cursor:pointer"':' pointer-events="none"')+'/>';
+    var cx=0,cy=0; P.forEach(function(p){cx+=p[0]; cy+=p[1];}); cx/=P.length; cy/=P.length;
+    if(!cur)h+='<text class="mstr" x="'+f(cx)+'" y="'+f(cy)+'" font-size="'+f(14*u)+'" stroke-width="'+f(3*u)+'" fill="'+col+'" pointer-events="none" opacity="'+(dim?.5:1)+'">'+esc(s.nom)+'</text>';
+    if(cur){P.forEach(function(p,i){var q=P[(i+1)%P.length], mx=(p[0]+q[0])/2, my=(p[1]+q[1])/2;
+        h+='<g data-sg="a:'+i+'" style="cursor:copy"><circle cx="'+f(mx)+'" cy="'+f(my)+'" r="'+f(18*u)+'" fill="transparent"/><circle cx="'+f(mx)+'" cy="'+f(my)+'" r="'+f(7*u)+'" fill="'+col+'" stroke="#fff" stroke-width="'+f(2*u)+'"/><path d="M'+f(mx-4*u)+' '+f(my)+'H'+f(mx+4*u)+'M'+f(mx)+' '+f(my-4*u)+'V'+f(my+4*u)+'" stroke="#fff" stroke-width="'+f(2*u)+'"/></g>';});
+      P.forEach(function(p,i){var on=i===SE.vi;
+        h+='<g data-sg="v:'+i+'" style="cursor:grab"><circle cx="'+f(p[0])+'" cy="'+f(p[1])+'" r="'+f(24*u)+'" fill="transparent"/><circle cx="'+f(p[0])+'" cy="'+f(p[1])+'" r="'+f((on?13:11)*u)+'" fill="'+(on?col:'#fff')+'" stroke="'+col+'" stroke-width="'+f(4*u)+'"/></g>';});}});
+  g.innerHTML=h;}
+function sgDown(e,el){var k=el.getAttribute('data-sg');
+  if(k.indexOf('s:')===0){SE.cur=k.slice(2); SE.vi=-1; mp.moved=true; e.preventDefault(); render(); return;}
+  var s=secById(SE.cur); if(!s)return; var P=secXY(s);
+  if(k.indexOf('a:')===0){var i=+k.slice(2), q=P[(i+1)%P.length]; P.splice(i+1,0,[(P[i][0]+q[0])/2,(P[i][1]+q[1])/2]); s.pts=P.map(function(p){return llOf(p[0],p[1]);}); k='v:'+(i+1); SE.vi=i+1;}
+  mp.sd={sg:true,id:e.pointerId,k:k,x:e.clientX,y:e.clientY,o:P,mv:false}; mp.moved=true; e.preventDefault(); secDraw();}
+function sgMove(e){var s=$('#mapsvg'), c=secById(SE.cur); if(!s||!c)return; var r=s.getBoundingClientRect(), k=mp.vb[2]/r.width, dx=(e.clientX-mp.sd.x)*k, dy=(e.clientY-mp.sd.y)*k, o=mp.sd.o;
+  if(Math.hypot(e.clientX-mp.sd.x,e.clientY-mp.sd.y)>4)mp.sd.mv=true;
+  var P=o.map(function(p){return p.slice();});
+  if(mp.sd.k==='m')P=P.map(function(p){return [p[0]+dx,p[1]+dy];}); else{var i=+mp.sd.k.slice(2); P[i]=[o[i][0]+dx,o[i][1]+dy];}
+  c.pts=P.map(function(p){return llOf(p[0],p[1]);}); secDraw();}
+function sgEnd(){var d=mp.sd; mp.sd=null; if(!d)return;
+  if(d.k.indexOf('v:')===0&&!d.mv){var i=+d.k.slice(2); SE.vi=SE.vi===i?-1:i;} else if(d.k==='m'&&!d.mv)SE.vi=-1;
+  secSave(); var b=$('#sgbar'); if(b)b.outerHTML=secBarHTML(); secDraw();}
+/* admin de l'app : déconnecté dès qu'on quitte l'appli (les admins de caserne restent connectés) */
+var GA_OUT=false;
+function gaOut(){if(!T.admin)return; T.admin=false; lsSet('admin',false); try{localStorage.removeItem(LS+'gk');}catch(e){} adminOut(); GA_OUT=true; SE.edit=SE.edit&&isAdm();}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')gaOut(); else if(GA_OUT){GA_OUT=false; render(); toast('Mode administrateur de l\'app désactivé : retape le code pour le réactiver.',4000);}});
+window.addEventListener('pagehide',gaOut);
 /* repasses en voiture : ouvre Waze, Plans, Google Maps ou une autre appli de navigation (visible sur CarPlay) */
 var NAVAPPS=[
  {k:'waze',n:'Waze',d:'Une maison à la fois, la plus proche'},
@@ -754,7 +832,7 @@ function mapBlock(){
   var box='<div class="mapbox"><svg id="mapsvg" viewBox="0 0 600 500" role="img" aria-label="Plan des maisons de la tournée">'+(GEO?'<g id="bgt"></g>':BGIMG)+'<g id="mg"></g><g id="msec"></g><g id="mpos"></g></svg><div class="mapcredit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div><div class="mapzoom"><button type="button" data-a="mapin" aria-label="Zoomer">+</button><button type="button" data-a="mapout" aria-label="Dézoomer">−</button><button type="button" data-a="locate" id="locbtn" aria-label="Ma position" aria-pressed="'+(!!POSW)+'">◎</button></div></div>';
   var drawn=0,total=0; visibleStreets().forEach(function(s){streetNums(s.id).forEach(function(n){total++; if(DATA[s.id]&&DATA[s.id][n])drawn++;});});
   var nrep=GEO?repList(true).tot:0;
-  return chips+box
+  return secBarHTML()+chips+box
    +'<div class="legend" style="margin:10px 0 0"><span><i class="l-libre"></i>Non visitée</span><span><i class="l-vendu"></i>Vendu</span><span><i class="l-repasse"></i>Repasse</span><span><i class="l-refus"></i>Refus</span><span><i class="l-inhab"></i>Inhabitée</span><span><i class="l-boite"></i>Boîte aux lettres</span></div>'
    +'<p class="hint">Touche une maison pour voir son numéro et remplir la vente. Pince l\'écran ou utilise + et − pour zoomer.</p>'+(canCreate()&&GEO?'<p class="hint">Administrateur : appuie longtemps sur la carte pour ajouter une maison d\'un autre village à ta tournée.</p>':'')
    +'<p class="note" style="margin:0 0 10px">'+(GEO?'Fond de carte : © OpenStreetMap (nécessite une connexion).':'Fond de carte : contributeurs OpenStreetMap, images fixes (elles deviennent floues en zoomant très près).')+'</p>'
@@ -762,6 +840,7 @@ function mapBlock(){
    +(total>drawn?'<p class="note">'+(total-drawn)+' numéros ajoutés à la main n\'ont pas de position sur le plan.</p>':'');
 }
 document.addEventListener('pointerdown',function(e){
+  var sg=SE.edit&&e.target.closest&&e.target.closest('[data-sg]'); if(sg){sgDown(e,sg); return;}
   var sh=CARSEC&&CARSEC.edit&&e.target.closest&&e.target.closest('[data-sec]');
   if(sh){mp.sd={id:e.pointerId,k:sh.getAttribute('data-sec'),x:e.clientX,y:e.clientY,r:{x:CARSEC.x,y:CARSEC.y,w:CARSEC.w,h:CARSEC.h}}; mp.moved=true; e.preventDefault(); return;}
   if(!Object.keys(mp.ptrs).length)mp.moved=false;
@@ -769,7 +848,7 @@ document.addEventListener('pointerdown',function(e){
   if(!Object.keys(mp.ptrs).length)mp.pinched=false;
   mp.ptrs[e.pointerId]={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY}; mp.active=true;});
 document.addEventListener('pointermove',function(e){
-  if(mp.sd&&mp.sd.id===e.pointerId){secMove(e); return;}
+  if(mp.sd&&mp.sd.id===e.pointerId){if(mp.sd.sg)sgMove(e); else secMove(e); return;}
   var p=mp.ptrs[e.pointerId]; if(!p)return; var s=$('#mapsvg'); if(!s)return;
   var r=s.getBoundingClientRect(), ids=Object.keys(mp.ptrs), k=mp.vb[2]/r.width;
   if(ids.length===1){
@@ -781,7 +860,7 @@ document.addEventListener('pointermove',function(e){
     p.x=e.clientX; p.y=e.clientY;
     if(d0>5&&d1>5){mp.moved=true; mp.pinched=true; mapZoom(d0/d1, mp.vb[0]+((p.x+o.x)/2-r.left)*k, mp.vb[1]+((p.y+o.y)/2-r.top)*k); s.setAttribute('viewBox',mp.vb.join(' '));}
   }});
-function mapEnd(e){if(mp.sd&&mp.sd.id===e.pointerId){mp.sd=null; secCount(); return;} delete mp.ptrs[e.pointerId]; if(!Object.keys(mp.ptrs).length&&mp.active){mp.active=false; if(mp.pinched)mapDraw(); if(pendingRender){pendingRender=false; render();}}}
+function mapEnd(e){if(mp.sd&&mp.sd.id===e.pointerId){if(mp.sd.sg){sgEnd(); return;} mp.sd=null; secCount(); return;} delete mp.ptrs[e.pointerId]; if(!Object.keys(mp.ptrs).length&&mp.active){mp.active=false; if(mp.pinched)mapDraw(); if(pendingRender){pendingRender=false; render();}}}
 document.addEventListener('pointerup',mapEnd); document.addEventListener('pointercancel',mapEnd);
 document.addEventListener('wheel',function(e){var s=e.target.closest&&e.target.closest('#mapsvg'); if(!s||!mp.vb)return; e.preventDefault(); var r=s.getBoundingClientRect(), k=mp.vb[2]/r.width; mapZoom(e.deltaY>0?1.25:.8, mp.vb[0]+(e.clientX-r.left)*k, mp.vb[1]+(e.clientY-r.top)*k); mapDraw();},{passive:false});
 window.addEventListener('resize',function(){if(state.view==='carte')mapDraw();});
@@ -2653,7 +2732,7 @@ document.addEventListener('click',function(e){
   var t=e.target.closest('[data-a]'); if(!t){if(e.target.id==='sheet'){autoInhab(); closeSheet(); mapAfter();} return;}
   var a=t.dataset.a;
   if(a==='tab'){if(state.view===t.dataset.v&&state.view==='tournee')state.street=null; state.prune=false; state.view=t.dataset.v; closeSheet(); render(); window.scrollTo(0,0);}
-  else if(a==='mapdot'){if(!mp.moved){openSheet(t.dataset.s,t.dataset.n); mp.from=t.dataset.s;}}
+  else if(a==='mapdot'){if(!mp.moved&&!SE.edit){openSheet(t.dataset.s,t.dataset.n); mp.from=t.dataset.s;}}
   else if(a==='mapzoom'){if(mp.moved)return; var zid=t.dataset.id||null; if(zid&&mp.sel===zid)zid=null; mp.sel=zid; mp.vb=zid?streetVB(zid):fullVB(); render(); if(t.closest('.mc')){var ms=$('#mapsvg'); if(ms)ms.scrollIntoView({block:'center'});}}
   else if(a==='carnav')carDlg();
   else if(a==='navgo')navGo(t.dataset.k);
@@ -2662,6 +2741,16 @@ document.addEventListener('click',function(e){
   else if(a==='carnext'){if(CARRUN)navGo(CARRUN.k,CARNEXT);}
   else if(a==='csnew')secStart();
   else if(a==='csok')secOk();
+  else if(a==='sgedit'){if(canSect()){SE.edit=true; SE.sel=null; SE.vi=-1; if(!secById(SE.cur))SE.cur=null; render(); var b=$('#sgbar'); if(b)b.scrollIntoView({block:'start'});}}
+  else if(a==='sgdone'){SE.edit=false; SE.vi=-1; render();}
+  else if(a==='sgnew'){if(canSect())secNew();}
+  else if(a==='sgsel'){if(mp.moved)return; var sid=t.dataset.id||null; SE.sel=SE.sel===sid?null:sid; var ss=secById(SE.sel); mp.vb=ss?vbFor(secXY(ss).map(function(q){return {x:q[0],y:q[1]};}),60,150):fullVB(); render();}
+  else if(a==='sgren'){var sr=secById(SE.cur); if(sr)showDlg('<h3>Nom du secteur</h3><input type="text" id="sgname" maxlength="40" value="'+esc(sr.nom)+'" style="width:100%;font-size:19px;padding:10px;margin:0 0 14px;box-sizing:border-box"><button type="button" class="primary" data-a="sgrenok">Enregistrer</button><button type="button" data-a="dlgno" style="margin-top:8px;width:100%">Annuler</button>');}
+  else if(a==='sgrenok'){var sr2=secById(SE.cur), nv=($('#sgname')||{}).value; var dg2=$('#dlg'); if(dg2)dg2.remove(); if(sr2&&nv&&nv.trim()){sr2.nom=nv.trim().slice(0,40); secSave(); render();}}
+  else if(a==='sgvdel'){var sv=secById(SE.cur); if(sv&&SE.vi>-1&&sv.pts.length>3){sv.pts.splice(SE.vi,1); SE.vi=-1; secSave(); render();}}
+  else if(a==='sgdelask'){var sd=secById(SE.cur); if(sd)showDlg('<h3>Supprimer « '+esc(sd.nom)+' » ?</h3><p>Le secteur disparaît pour tout le monde. Les ventes ne sont pas touchées.</p><button type="button" class="primary" data-a="sgdel" style="background:#d93025">Supprimer</button><button type="button" data-a="dlgno" style="margin-top:8px;width:100%">Annuler</button>');}
+  else if(a==='sgdel'){if(SE.cur)secDel(SE.cur);}
+  else if(a==='sgrues'){if(canSect())secRues();}
   else if(a==='csstop'){carRunSet(null); toast('Guidage auto arrêté'); carDlg();}
   else if(a==='csplan'){var mm=+t.dataset.m; try{if(mm)localStorage.setItem('carplan',JSON.stringify({end:Date.now()+mm*60000})); else localStorage.removeItem('carplan');}catch(e){} carDlg();}
   else if(a==='csno')secOff();
