@@ -402,12 +402,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v6.7</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v6.8</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v6.7</p>
+  <p class="sub">Calendriers des pompiers · v6.8</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -638,16 +638,29 @@ function hhmm(t){var d=new Date(t); return d.getHours()+'h'+('0'+d.getMinutes())
 function dur(ms){var m=Math.max(0,Math.round(ms/60000)); return m>=60?Math.floor(m/60)+' h '+('0'+m%60).slice(-2):m+' min';}
 function carDlg(){var sec=CARSEC&&CARSEC.on;
   showDlg('<h3>'+(sec?'Secteur en voiture':'En voiture')+'</h3><p>Je calcule le trajet depuis ta position…</p>'); withPos(secListDlg);}
+/* compteur de la tournée en voiture : maisons faites sur le total du départ */
+var CARFROM=false;
+function carSig(){return CARSEC&&CARSEC.on?[Math.round(CARSEC.x),Math.round(CARSEC.y),Math.round(CARSEC.w),Math.round(CARSEC.h),CARSEC.libre?1:0].join(','):'all';}
+function carProg(ids){var b=null, sg=carSig(); try{b=JSON.parse(localStorage.getItem('carbase')||'null');}catch(e){}
+  if(!b||b.sig!==sg||b.code!==T.cur||Date.now()-b.ts>12*3600000){b={sig:sg,code:T.cur,ts:Date.now(),ids:ids.slice()}; try{localStorage.setItem('carbase',JSON.stringify(b));}catch(e){}}
+  var rem={}; ids.forEach(function(x){rem[x]=1;}); var inb={}; b.ids.forEach(function(x){inb[x]=1;});
+  var done=b.ids.filter(function(x){return !rem[x];}).length, tot=b.ids.length+ids.filter(function(x){return !inb[x];}).length;
+  return {done:done,tot:tot,left:ids.length};}
+function progHTML(g){var pc=g.tot?Math.round(g.done*100/g.tot):0;
+  return '<div style="margin:6px 0 10px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:20px">✅ '+g.done+' faite'+(g.done>1?'s':'')+' sur '+g.tot+'</b><span style="font-size:16px;color:var(--muted)">reste '+g.left+'</span></div>'
+   +'<div style="height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:6px"><div style="height:100%;width:'+pc+'%;background:#2ea44f"></div></div>'
+   +'<button type="button" data-a="csreset" style="border:0;background:none;padding:4px 0 0;font-size:14px;color:var(--muted);text-decoration:underline;cursor:pointer">Remettre le compteur à zéro</button></div>';}
 function secListDlg(from){var sec=CARSEC&&CARSEC.on, R=repList(), L=repOrder(R.ok,from); CARL=L;
+  var G=carProg(L.map(function(h){return rid(h.rue,h.n);}));
   var km=0, cur=from; L.forEach(function(h){if(cur)km+=kmD(cur[0],cur[1],h.lat,h.lon); cur=[h.lat,h.lon];});
   var top=sec?'':'<button type="button" class="secbtn" data-a="csnew">▢ Choisir un secteur sur la carte</button>';
   if(CARRUN)top='<p style="background:#e8f0fe;color:#1a3d7c;border-radius:10px;padding:8px 10px"><b>Guidage auto activé</b> : dès que tu as noté '+(CARRUN.k==='gmaps'?'les maisons envoyées au GPS':'la maison')+' (vendu, repasse, refus…), le GPS repart tout seul vers la suite. <button type="button" data-a="csstop" style="border:0;background:none;color:#d93025;font-weight:700;text-decoration:underline;cursor:pointer">Arrêter</button></p>'+top;
   var bot=sec?'<div class="btnrow"><button type="button" data-a="csedit">Modifier le secteur</button><button type="button" data-a="csno">Retirer le secteur</button></div>':'';
-  if(!L.length){showDlg('<h3>'+(sec?'Secteur en voiture':'En voiture')+'</h3>'+top+'<p>'+(R.tot?'Les repasses ont toutes été notées il y a moins d\'1 h : attends un peu.':'Aucune maison '+(sec&&CARSEC.libre?'à faire':'à repasser')+(sec?' dans ce secteur':'')+' pour l\'instant.')+'</p>'+bot+'<button type="button" class="primary" data-a="dlgno">Fermer</button>'); return;}
+  if(!L.length){showDlg('<h3>'+(sec?'Secteur en voiture':'En voiture')+'</h3>'+(G.done?progHTML(G):'')+top+'<p>'+(R.tot?'Les repasses ont toutes été notées il y a moins d\'1 h : attends un peu.':'Aucune maison '+(sec&&CARSEC.libre?'à faire':'à repasser')+(sec?' dans ce secteur':'')+' pour l\'instant.')+'</p>'+bot+'<button type="button" class="primary" data-a="dlgno">Fermer</button>'); return;}
   var now=Date.now(), P=carPlan(), slot=P?(P.end-now)/L.length:0, drive=km/25*3600000;
   var plan='<p style="margin-top:10px"><b>⏱ Chrono</b> : '+(P?'fin prévue à <b>'+hhmm(P.end)+'</b>, il te reste '+dur(P.end-now)+' pour '+L.length+' maison'+(L.length>1?'s':'')+', soit <b>'+dur(slot).replace(' min',' min')+(slot<60000?' (moins d\'1 min)':'')+' par maison</b>'+(from?', route comprise (≈ '+dur(drive)+' de route en tout)':'')+'. L\'heure à côté de chaque adresse, c\'est l\'heure à laquelle tu dois l\'avoir finie.':'choisis le temps que tu as, l\'appli te dit à quelle heure finir chaque maison.')+'</p>'
     +'<div class="btnrow" style="grid-template-columns:repeat(4,1fr)">'+[[60,'1 h'],[90,'1 h 30'],[120,'2 h'],[0,P?'Arrêter':'Sans']].map(function(x){return '<button type="button" data-a="csplan" data-m="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div>';
-  showDlg('<h3>'+(sec?'Secteur en voiture':'Repasses en voiture')+'</h3>'+top
+  showDlg('<h3>'+(sec?'Secteur en voiture':'Repasses en voiture')+'</h3>'+progHTML(G)+top
    +'<p><b>'+L.length+' maison'+(L.length>1?'s':'')+'</b>'+(sec?' dans le secteur':' dans tout le village')+', dans l\'ordre'+(from?' depuis ta position · ≈ '+km.toFixed(1).replace('.',',')+' km':' (position introuvable : ordre depuis la 1re maison)')+'. Touche une adresse pour remplir la fiche.</p>'
    +plan
    +'<ol class="secl">'+L.map(function(h,i){return '<li><button type="button" class="lk" data-a="csgo" data-i="'+i+'" style="background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%">'+(P?'<b style="color:#1a73e8">'+hhmm(now+slot*(i+1))+'</b> · ':'')+esc(h.adr)+(h.libre?' <small>· pas encore visitée</small>':' <small>· repasse</small>')+'</button></li>';}).join('')+'</ol>'
@@ -694,7 +707,7 @@ function carAfter(id,lat,lon,wait){if(!CARRUN)return; var l=CARRUN.left.filter(f
   if(l.length){CARRUN.left=l; carRunSet(CARRUN); return;}
   if(!repList().ok.length){carRunSet(null); setTimeout(function(){toast('Bravo, toutes les maisons sont faites ! Guidage terminé.',5000);},2300); return;}
   if(wait){toast('Ferme ce message puis touche « En voiture » pour la suite.',4000); carRunSet(null); return;}
-  setTimeout(function(){navGo(CARRUN.k,[lat,lon]);},1200);}
+  setTimeout(function(){navGo(CARRUN.k,[lat,lon]);},1200); return true;}
 function navGo(k,from0){try{localStorage.setItem('navapp',k);}catch(e){}
   var dg=$('#dlg'); if(dg)dg.remove();
   var go=function(from){var L=repOrder(repList().ok,from); if(!L.length){toast('Aucune maison à faire pour l\'instant.'); return;}
@@ -1069,7 +1082,7 @@ function tilesSvg(vb){
 }
 
 /* recherche et téléchargement des adresses */
-var DBG=[], VERSION='6.7';
+var DBG=[], VERSION='6.8';
 function fetchJ(url,ms){var c=new AbortController(), t=setTimeout(function(){c.abort();},ms||15000); return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t); if(!r.ok){DBG.push(url.split('?')[0].replace('https://','')+' → http '+r.status); throw new Error('http'+r.status);} return r;},function(e){clearTimeout(t); DBG.push(url.split('?')[0].replace('https://','')+' → '+((e&&(e.message||e.name))||'erreur')); throw e;});}
 var DB=null, DBP=null, HAMS=[], HAMK={};
 function loadDB(){
@@ -2556,10 +2569,10 @@ function mapAfter(){
   if(done){mp.sel=null; mp.vb=fullVB();} else {mp.sel=id; mp.vb=streetVB(id);}
   render();
 }
-function closeSheet(){stopScan(); $('#sheet').hidden=true; $('#sheet').innerHTML=''; document.body.classList.remove('lock'); S=null;}
+function closeSheet(){CARFROM=false; stopScan(); $('#sheet').hidden=true; $('#sheet').innerHTML=''; document.body.classList.remove('lock'); S=null;}
 function parseAmount(v){var n=parseFloat(String(v).replace(',','.').replace(/[^\d.]/g,'')); return isFinite(n)&&n>0?Math.round(n*100)/100:null;}
 function saveSheet(){
-  if(!S)return; var st=document.querySelector('#sheet input[name=st]:checked').value, s=streetById(S.rue);
+  if(!S)return; var back=CARFROM, st=document.querySelector('#sheet input[name=st]:checked').value, s=streetById(S.rue);
   var rec={id:S.id,rue:S.rue,rueNom:s?s.nom:'',numero:S.numero,statut:st,nom:'',montant:null,paiement:'',ts:Date.now()};
   if(st==='vendu'){
     var m=parseAmount($('#f-mont').value);
@@ -2577,7 +2590,7 @@ function saveSheet(){
   if((st==='repasse'||st==='boite')&&$('#f-rnom')){rec.nom=$('#f-rnom').value.trim(); if(rec.nom)setNom(nomKey(S.rue,S.numero),rec.nom);}
   if(rp.length)rec.rep=rp;
   var cc=DATA[rec.rue]&&DATA[rec.rue][rec.numero];
-  putVente(rec); closeSheet(); toast(msg,ms); if(popBox)boiteDlg(); mapAfter(); if(cc)carAfter(rid(rec.rue,rec.numero),cc[0],cc[1],popBox);
+  putVente(rec); closeSheet(); toast(msg,ms); if(popBox)boiteDlg(); mapAfter(); var relaunch=cc?carAfter(rid(rec.rue,rec.numero),cc[0],cc[1],popBox):false; if(back&&!relaunch&&!popBox)setTimeout(carDlg,700);
 }
 function armed(btn,ms){if(btn.dataset.armed)return true; btn.dataset.armed='1'; btn.dataset.old=btn.textContent; btn.textContent='Touche encore pour confirmer';
   setTimeout(function(){if(btn.isConnected){delete btn.dataset.armed; btn.textContent=btn.dataset.old;}},ms||3500); return false;}
@@ -2627,7 +2640,8 @@ document.addEventListener('click',function(e){
   else if(a==='csstop'){carRunSet(null); toast('Guidage auto arrêté'); carDlg();}
   else if(a==='csplan'){var mm=+t.dataset.m; try{if(mm)localStorage.setItem('carplan',JSON.stringify({end:Date.now()+mm*60000})); else localStorage.removeItem('carplan');}catch(e){} carDlg();}
   else if(a==='csno')secOff();
-  else if(a==='csgo'){var hh=CARL[+t.dataset.i], dg1=$('#dlg'); if(dg1)dg1.remove(); if(hh)openSheet(hh.rue,hh.n);}
+  else if(a==='csgo'){var hh=CARL[+t.dataset.i], dg1=$('#dlg'); if(dg1)dg1.remove(); if(hh){openSheet(hh.rue,hh.n); CARFROM=true;}}
+  else if(a==='csreset'){try{localStorage.removeItem('carbase');}catch(e){} carDlg();}
   else if(a==='csedit'){var dg0=$('#dlg'); if(dg0)dg0.remove(); if(CARSEC){CARSEC.edit=true; CARSEC.on=false; render();}}
   else if(a==='locate'){if(POSW!=null){posStop(); posPrefSet('0');} else {posPrefSet('1'); posStart();}}
   else if(a==='posyes'){var dp=$('#dlg'); if(dp)dp.remove(); posPrefSet('1'); posStart();}
