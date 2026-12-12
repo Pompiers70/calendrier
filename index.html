@@ -403,12 +403,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.4</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.5</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v7.4</p>
+  <p class="sub">Calendriers des pompiers · v7.5</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -1184,7 +1184,7 @@ function tilesSvg(vb){
 }
 
 /* recherche et téléchargement des adresses */
-var DBG=[], VERSION='7.4';
+var DBG=[], VERSION='7.5';
 function fetchJ(url,ms){var c=new AbortController(), t=setTimeout(function(){c.abort();},ms||15000); return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t); if(!r.ok){DBG.push(url.split('?')[0].replace('https://','')+' → http '+r.status); throw new Error('http'+r.status);} return r;},function(e){clearTimeout(t); DBG.push(url.split('?')[0].replace('https://','')+' → '+((e&&(e.message||e.name))||'erreur')); throw e;});}
 var DB=null, DBP=null, HAMS=[], HAMK={};
 function loadDB(){
@@ -2684,6 +2684,8 @@ function saveSheet(){
   }
   var r0=state.ventes[S.id]; if(r0&&r0.par)rec.par=r0.par;
   var rp=((r0&&r0.rep)||[]).slice(), msg='Enregistré', ms=2200, popBox=false;
+  /* ancienne repasse notée sans compteur (anciennes versions) : on la compte quand même */
+  if(!rp.length&&r0&&r0.statut==='repasse'&&r0.ts&&Date.now()-r0.ts>=REP_GAP)rp.push(r0.ts);
   if(st==='boite'&&!(r0&&r0.statut==='boite')&&!boiteSwap(r0)){$('#err').textContent='Il faut d\'abord 2 repasses espacées d\'1 h.'; return;}
   if(st==='repasse'){var last=rp.length?rp[rp.length-1]:0;
     if(!last||rec.ts-last>=REP_GAP){rp.push(rec.ts); if(rp.length===REP_NEED){rec.statut='boite'; st='boite'; msg='Enregistré en boîte aux lettres'; ms=1500; popBox=true;} else msg='Repasse '+rp.length+' sur '+REP_SWAP+' notée';}
