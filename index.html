@@ -380,6 +380,7 @@ input[type=text]{width:100%}
 .fl{text-align:right; font-style:italic; font-weight:700; font-size:11.5px; padding-right:6px}
 .fx{border:2px solid #111; min-height:22px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px}
 .pgp .fr td{padding:2px 6px!important}.pgp .fr th{padding:2px 6px!important}.pgp .fr h3{padding:3px 8px}
+.drc{background:var(--card,#fff);border:2px solid var(--line,#ddd);border-radius:14px;padding:12px;margin:8px 0 12px}.drg{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.drb{border-radius:12px;padding:10px;text-align:center;background:#f2f2f2;color:#222}.drb b{display:block;font-size:26px;line-height:1.1}.drb span{font-size:13px}.drb.dvd{background:#dff3e4}.drb.drp{background:#fdecc8}.drb.drf{background:#f9d6d3}
 .cjnav{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:12px 0 4px}.cjnav b{font-size:18px; text-transform:capitalize}.cjnav button{min-width:52px; min-height:52px; border-radius:14px; border:2px solid var(--line,#444); background:transparent; color:inherit; font-size:26px}.cjnav button:disabled{opacity:.3}
 .mdot.inhab{fill:#7c5cbf; stroke:#7c5cbf}
 .legend .l-inhab{background:#7c5cbf; border:2px solid #7c5cbf}
@@ -403,12 +404,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.7</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.8</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v7.7</p>
+  <p class="sub">Calendriers des pompiers · v7.8</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -1186,7 +1187,7 @@ function tilesSvg(vb){
 }
 
 /* recherche et téléchargement des adresses */
-var DBG=[], VERSION='7.7';
+var DBG=[], VERSION='7.8';
 function fetchJ(url,ms){var c=new AbortController(), t=setTimeout(function(){c.abort();},ms||15000); return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t); if(!r.ok){DBG.push(url.split('?')[0].replace('https://','')+' → http '+r.status); throw new Error('http'+r.status);} return r;},function(e){clearTimeout(t); DBG.push(url.split('?')[0].replace('https://','')+' → '+((e&&(e.message||e.name))||'erreur')); throw e;});}
 var DB=null, DBP=null, HAMS=[], HAMK={};
 function loadDB(){
@@ -1345,6 +1346,35 @@ var CP=null, CMODE='tournee', CD='';
 function dayOf(ts){var d=new Date(ts||Date.now()); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 function dayLabel(k){var t=dayOf(Date.now()), y=dayOf(Date.now()-864e5); if(k===t)return 'Aujourd\'hui'; if(k===y)return 'Hier'; var p=k.split('-'); return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});}
 function dayShift(k,n){var p=k.split('-'); var d=new Date(+p[0],+p[1]-1,+p[2]+n,12); return dayOf(d.getTime());}
+/* jours où l'argent a bougé : une vente ce jour-là, ou un comptage de caisse enregistré ce jour-là (+ aujourd'hui) */
+function moneyDays(){var d={}; d[dayOf(Date.now())]=1;
+  Object.keys(state.ventes).forEach(function(k){var r=state.ventes[k]; if(r&&r.statut==='vendu'&&r.ts)d[dayOf(r.ts)]=1;});
+  var j=(state.config.caisse&&state.config.caisse.jours)||{};
+  Object.keys(j).forEach(function(k){var o=j[k]||{}, any=Object.keys(o).some(function(w){var p=o[w]||{}; return Object.keys(p.n||{}).some(function(x){return p.n[x]>0;})||Object.keys(p.ch||{}).some(function(x){return p.ch[x];});}); if(any)d[k]=1;});
+  return Object.keys(d).sort();}
+function moneyStep(k,n){var L=moneyDays(), i;
+  if(n<0){for(i=L.length-1;i>=0;i--)if(L[i]<k)return L[i]; return null;}
+  for(i=0;i<L.length;i++)if(L[i]>k)return L[i]; return null;}
+/* récap de la journée : maisons visitées, vendus, repasses, refus… */
+function dayRecap(k){var o={vis:0,vendu:0,rep:0,refus:0,boite:0,inhab:0,mont:0,par:{}};
+  Object.keys(state.ventes).forEach(function(id){var r=state.ventes[id]; if(!r)return;
+    var same=r.ts&&dayOf(r.ts)===k, repDay=(r.rep||[]).some(function(t){return dayOf(t)===k;});
+    if(!same&&!repDay)return; o.vis++;
+    if(same&&r.statut==='vendu'){o.vendu++; o.mont+=r.montant||0; var w=parOf(r); o.par[w]=(o.par[w]||0)+1;}
+    else if(same&&r.statut==='refus')o.refus++;
+    else if(same&&r.statut==='inhab')o.inhab++;
+    else if(same&&r.statut==='boite'&&!repDay)o.boite++;
+    if(repDay||(same&&r.statut==='repasse'))o.rep++;
+    if(same&&r.statut==='boite'&&repDay)o.boite++;});
+  return o;}
+function dayRecapHTML(k){var o=dayRecap(k);
+  if(!o.vis)return '<div class="drc"><p class="hint" style="margin:0">Aucune maison notée ce jour-là.</p></div>';
+  function c(n,l,cl){return '<div class="drb '+cl+'"><b>'+n+'</b><span>'+l+'</span></div>';}
+  var ws=Object.keys(o.par), per=ws.length>1?'<p class="hint" style="margin:8px 0 0">Vendus : '+ws.sort(function(a,b){return o.par[b]-o.par[a];}).map(function(w){return esc(w)+' '+o.par[w];}).join(' · ')+'</p>':'';
+  return '<div class="drc"><h3 class="ch3" style="margin-top:0">Récap de la journée</h3><div class="drg">'
+   +c(o.vis,o.vis>1?'maisons visitées':'maison visitée','dv')+c(o.vendu,o.vendu>1?'vendus':'vendu','dvd')
+   +c(o.rep,o.rep>1?'repasses':'repasse','drp')+c(o.refus,'refus','drf')+'</div>'
+   +'<p class="hint" style="margin:8px 0 0">Argent des ventes du jour : <b>'+eur(o.mont)+'</b>'+(o.boite?' · '+pl(o.boite,'boîte aux lettres','boîtes aux lettres'):'')+(o.inhab?' · '+pl(o.inhab,'inhabitée','inhabitées'):'')+'</p>'+per+'</div>';}
 function cai0(){var c=state.config.caisse; if(!c)c=state.config.caisse={n:{},ch:{}}; c.n=c.n||{}; c.ch=c.ch||{}; return c;}
 function parOf(r){return r.par||'(non précisé)';}
 function sellers(){var s={}; Object.keys(state.ventes).forEach(function(k){var r=state.ventes[k]; if(r.statut==='vendu')s[parOf(r)]=1;}); return Object.keys(s).sort(function(a,b){return a.localeCompare(b,'fr');});}
@@ -1393,8 +1423,8 @@ function modeBlock(){
 function caissePanel(){
   var L=chequesList(), c=cai(), jr=CMODE==='jour';
   if(jr&&!CD)CD=dayOf(Date.now());
-  var nav=jr?'<div class="cjnav"><button type="button" data-a="cjday" data-d="-1" aria-label="Jour précédent">‹</button><b>'+esc(dayLabel(CD))+'</b><button type="button" data-a="cjday" data-d="1" aria-label="Jour suivant"'+(CD>=dayOf(Date.now())?' disabled':'')+'>›</button></div>':'';
-  openPanel(panelHead(jr?'Fin de journée':'Fin de tournée',jr?'Compte seulement l\'argent de cette journée. Tu peux recompter et enregistrer autant de fois que tu veux : le dernier comptage du jour remplace le précédent.':'Recompte tout l\'argent de la tournée pour vérifier que ça colle avec les ventes. Tu peux le refaire et l\'enregistrer autant de fois que tu veux.')
+  var nav=jr?'<div class="cjnav"><button type="button" data-a="cjday" data-d="-1" aria-label="Jour de vente précédent"'+(moneyStep(CD,-1)?'':' disabled')+'>‹</button><b>'+esc(dayLabel(CD))+'</b><button type="button" data-a="cjday" data-d="1" aria-label="Jour de vente suivant"'+(moneyStep(CD,1)?'':' disabled')+'>›</button></div>'+dayRecapHTML(CD):'';
+  openPanel(panelHead(jr?'Fin de journée':'Fin de tournée',jr?'Compte seulement l\'argent de cette journée. Tu peux recompter et enregistrer autant de fois que tu veux : le dernier comptage du jour remplace le précédent. Les flèches passent seulement par les jours où il y a eu des ventes.':'Recompte tout l\'argent de la tournée pour vérifier que ça colle avec les ventes. Tu peux le refaire et l\'enregistrer autant de fois que tu veux.')
    +nav+modeBlock()+'<div class="csum" id="csum"></div>'
    +'<h3 class="ch3">Billets</h3>'+BILLETS.map(drow).join('')
    +'<h3 class="ch3">Pièces</h3>'+PIECES.map(drow).join('')
@@ -2814,7 +2844,7 @@ document.addEventListener('click',function(e){
   else if(a==='admoff'){T.admin=false; lsSet('admin',false); adminOut(); closeSheet(); toast('Mode administrateur désactivé');}
   else if(a==='caisse'){CMODE='tournee'; caissePanel();}
   else if(a==='caissejour'){CMODE='jour'; CD=dayOf(Date.now()); caissePanel();}
-  else if(a==='cjday'){CD=dayShift(CD,+t.dataset.d); if(CD>dayOf(Date.now()))CD=dayOf(Date.now()); caissePanel();}
+  else if(a==='cjday'){var nd=moneyStep(CD,+t.dataset.d); if(nd){CD=nd; if(CD>dayOf(Date.now()))CD=dayOf(Date.now()); caissePanel();}}
   else if(a==='csave')caisseSaveNow();
   else if(a==='casstopadm'){if(armed(t,1500))casStopAdmin(t.dataset.cid);}
   else if(a==='casrefdone')toast('Ces tournées ont déjà été refaites.');
