@@ -402,12 +402,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v6.4</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v6.5</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v6.4</p>
+  <p class="sub">Calendriers des pompiers · v6.5</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -623,22 +623,24 @@ function withPos(cb){
 function navBtns(){var last=navLast(), apps=NAVAPPS.slice().sort(function(a,b){return (b.k===last)-(a.k===last);});
   return '<div class="navl">'+apps.map(function(a){return '<button type="button" data-a="navgo" data-k="'+a.k+'"'+(a.k===last?' class="last"':'')+'>'+esc(a.n)+(a.k===last?' ✓':'')+'<small>'+esc(a.d)+'</small></button>';}).join('')+'</div>';}
 function showDlg(html){var old=$('#dlg'); if(old)old.remove(); var d=document.createElement('div'); d.id='dlg'; d.className='dlg'; d.innerHTML='<div class="dlgbox" role="dialog" aria-modal="true">'+html+'</div>'; document.body.appendChild(d);}
-function carDlg(){
-  if(CARSEC&&CARSEC.on){showDlg('<h3>Secteur en voiture</h3><p>Je calcule le trajet depuis ta position…</p>'); withPos(secListDlg); return;}
-  var R=repList(true);
-  showDlg('<h3>En voiture</h3><button type="button" class="secbtn" data-a="csnew">▢ Choisir un secteur sur la carte</button>'
-   +'<p class="hint">Tu traces un carré sur la partie du village à faire : l\'appli te donne les maisons dans l\'ordre du trajet le plus court depuis ta position.</p>'
-   +(R.ok.length?'<p>Ou tout le village : '+R.ok.length+' maison'+(R.ok.length>1?'s':'')+' à repasser. Choisis ton appli de navigation (elle s\'affiche sur CarPlay) :</p>'+navBtns()
-     :'<p class="hint">'+(R.tot?'Les repasses ont toutes été notées il y a moins d\'1 h.':'Aucune repasse dans le village pour l\'instant.')+'</p>')
-   +'<p class="hint">Ne touche pas au téléphone en roulant.</p><button type="button" class="primary" data-a="dlgno">Fermer</button>');}
-function secListDlg(from){
-  var L=repOrder(repList().ok,from); CARL=L;
+function carPlan(){try{var p=JSON.parse(localStorage.getItem('carplan')||'null'); return p&&p.end>Date.now()?p:null;}catch(e){return null;}}
+function hhmm(t){var d=new Date(t); return d.getHours()+'h'+('0'+d.getMinutes()).slice(-2);}
+function dur(ms){var m=Math.max(0,Math.round(ms/60000)); return m>=60?Math.floor(m/60)+' h '+('0'+m%60).slice(-2):m+' min';}
+function carDlg(){var sec=CARSEC&&CARSEC.on;
+  showDlg('<h3>'+(sec?'Secteur en voiture':'En voiture')+'</h3><p>Je calcule le trajet depuis ta position…</p>'); withPos(secListDlg);}
+function secListDlg(from){var sec=CARSEC&&CARSEC.on, R=repList(), L=repOrder(R.ok,from); CARL=L;
   var km=0, cur=from; L.forEach(function(h){if(cur)km+=kmD(cur[0],cur[1],h.lat,h.lon); cur=[h.lat,h.lon];});
-  if(!L.length){showDlg('<h3>Secteur en voiture</h3><p>Aucune maison '+(CARSEC.libre?'à faire':'à repasser')+' dans ce secteur pour l\'instant.</p><div class="btnrow"><button type="button" data-a="csedit">Modifier le secteur</button><button type="button" data-a="csno">Retirer le secteur</button></div><button type="button" class="primary" data-a="dlgno">Fermer</button>'); return;}
-  showDlg('<h3>Secteur en voiture</h3><p><b>'+L.length+' maison'+(L.length>1?'s':'')+'</b> dans l\'ordre'+(from?' depuis ta position · ≈ '+km.toFixed(1).replace('.',',')+' km':' (position introuvable : ordre depuis la 1re maison)')+'. Touche une adresse pour remplir la fiche.</p>'
-   +'<ol class="secl">'+L.map(function(h,i){return '<li><button type="button" class="lk" data-a="csgo" data-i="'+i+'" style="background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer">'+esc(h.adr)+(h.libre?' <small>· pas encore visitée</small>':' <small>· repasse</small>')+'</button></li>';}).join('')+'</ol>'
-   +'<p>Lancer le GPS vers la 1re maison :</p>'+navBtns()
-   +'<div class="btnrow"><button type="button" data-a="csedit">Modifier le secteur</button><button type="button" data-a="csno">Retirer le secteur</button></div>'
+  var top=sec?'':'<button type="button" class="secbtn" data-a="csnew">▢ Choisir un secteur sur la carte</button>';
+  var bot=sec?'<div class="btnrow"><button type="button" data-a="csedit">Modifier le secteur</button><button type="button" data-a="csno">Retirer le secteur</button></div>':'';
+  if(!L.length){showDlg('<h3>'+(sec?'Secteur en voiture':'En voiture')+'</h3>'+top+'<p>'+(R.tot?'Les repasses ont toutes été notées il y a moins d\'1 h : attends un peu.':'Aucune maison '+(sec&&CARSEC.libre?'à faire':'à repasser')+(sec?' dans ce secteur':'')+' pour l\'instant.')+'</p>'+bot+'<button type="button" class="primary" data-a="dlgno">Fermer</button>'); return;}
+  var now=Date.now(), P=carPlan(), slot=P?(P.end-now)/L.length:0, drive=km/25*3600000;
+  var plan='<p style="margin-top:10px"><b>⏱ Chrono</b> : '+(P?'fin prévue à <b>'+hhmm(P.end)+'</b>, il te reste '+dur(P.end-now)+' pour '+L.length+' maison'+(L.length>1?'s':'')+', soit <b>'+dur(slot).replace(' min',' min')+(slot<60000?' (moins d\'1 min)':'')+' par maison</b>'+(from?', route comprise (≈ '+dur(drive)+' de route en tout)':'')+'. L\'heure à côté de chaque adresse, c\'est l\'heure à laquelle tu dois l\'avoir finie.':'choisis le temps que tu as, l\'appli te dit à quelle heure finir chaque maison.')+'</p>'
+    +'<div class="btnrow" style="grid-template-columns:repeat(4,1fr)">'+[[60,'1 h'],[90,'1 h 30'],[120,'2 h'],[0,P?'Arrêter':'Sans']].map(function(x){return '<button type="button" data-a="csplan" data-m="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div>';
+  showDlg('<h3>'+(sec?'Secteur en voiture':'Repasses en voiture')+'</h3>'+top
+   +'<p><b>'+L.length+' maison'+(L.length>1?'s':'')+'</b>'+(sec?' dans le secteur':' dans tout le village')+', dans l\'ordre'+(from?' depuis ta position · ≈ '+km.toFixed(1).replace('.',',')+' km':' (position introuvable : ordre depuis la 1re maison)')+'. Touche une adresse pour remplir la fiche.</p>'
+   +plan
+   +'<ol class="secl">'+L.map(function(h,i){return '<li><button type="button" class="lk" data-a="csgo" data-i="'+i+'" style="background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%">'+(P?'<b style="color:#1a73e8">'+hhmm(now+slot*(i+1))+'</b> · ':'')+esc(h.adr)+(h.libre?' <small>· pas encore visitée</small>':' <small>· repasse</small>')+'</button></li>';}).join('')+'</ol>'
+   +'<p>Lancer le GPS vers la 1re maison (elle s\'affiche sur CarPlay) :</p>'+navBtns()+bot
    +'<p class="hint">Ne touche pas au téléphone en roulant.</p><button type="button" class="primary" data-a="dlgno">Fermer</button>');}
 function secStart(){var dg=$('#dlg'); if(dg)dg.remove(); var vb=mp.vb||fullVB(); state.view='carte';
   CARSEC={x:vb[0]+vb[2]*.2,y:vb[1]+vb[3]*.2,w:vb[2]*.6,h:vb[3]*.6,edit:true,on:false,libre:CARSEC?CARSEC.libre:false};
@@ -1047,7 +1049,7 @@ function tilesSvg(vb){
 }
 
 /* recherche et téléchargement des adresses */
-var DBG=[], VERSION='6.4';
+var DBG=[], VERSION='6.5';
 function fetchJ(url,ms){var c=new AbortController(), t=setTimeout(function(){c.abort();},ms||15000); return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t); if(!r.ok){DBG.push(url.split('?')[0].replace('https://','')+' → http '+r.status); throw new Error('http'+r.status);} return r;},function(e){clearTimeout(t); DBG.push(url.split('?')[0].replace('https://','')+' → '+((e&&(e.message||e.name))||'erreur')); throw e;});}
 var DB=null, DBP=null, HAMS=[], HAMK={};
 function loadDB(){
@@ -2601,6 +2603,7 @@ document.addEventListener('click',function(e){
   else if(a==='navgo')navGo(t.dataset.k);
   else if(a==='csnew')secStart();
   else if(a==='csok')secOk();
+  else if(a==='csplan'){var mm=+t.dataset.m; try{if(mm)localStorage.setItem('carplan',JSON.stringify({end:Date.now()+mm*60000})); else localStorage.removeItem('carplan');}catch(e){} carDlg();}
   else if(a==='csno')secOff();
   else if(a==='csgo'){var hh=CARL[+t.dataset.i], dg1=$('#dlg'); if(dg1)dg1.remove(); if(hh)openSheet(hh.rue,hh.n);}
   else if(a==='csedit'){var dg0=$('#dlg'); if(dg0)dg0.remove(); if(CARSEC){CARSEC.edit=true; CARSEC.on=false; render();}}
