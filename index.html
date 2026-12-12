@@ -403,12 +403,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.6</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.7</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v7.6</p>
+  <p class="sub">Calendriers des pompiers · v7.7</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -431,10 +431,11 @@ var PAY={especes:'Espèces',cheque:'Chèque'};
 var STAT={vendu:'Vendu',repasse:'Repasse',refus:'Refus',boite:'Boîte',inhab:'Inhabitée'};
 var REP_GAP=3600000, REP_NEED=3;
 function boiteDlg(){var old=$('#dlg'); if(old)old.remove(); var d=document.createElement('div'); d.id='dlg'; d.className='dlg'; d.innerHTML='<div class="dlgbox" role="alertdialog" aria-modal="true"><h3>Boîte aux lettres</h3><p style="font-size:21px;font-weight:700;margin:0 0 6px">3 repasses sans réponse.</p><p style="font-size:19px;margin:0 0 18px">Mets le calendrier dans la boîte aux lettres.</p><button type="button" class="primary" data-a="dlgno">OK, c\'est fait</button></div>'; document.body.appendChild(d);}
-function repN(r){return (r&&r.rep&&r.rep.length)||0;}
+/* une repasse notée sans compteur (anciennes versions) compte pour 1, datée de sa fiche */
+function repN(r){return (r&&r.rep&&r.rep.length)||(r&&r.statut==='repasse'&&r.ts?1:0);}
 function isAdm(){try{return canArchive();}catch(e){return false;}}
 var REP_SWAP=2;
-function lastRep(r){return (r&&r.rep&&r.rep.length)?r.rep[r.rep.length-1]:0;}
+function lastRep(r){return (r&&r.rep&&r.rep.length)?r.rep[r.rep.length-1]:(r&&r.statut==='repasse'&&r.ts?r.ts:0);}
 function boiteSwap(r){return !!(r&&(r.statut==='boite'||(repN(r)>=REP_SWAP&&Date.now()-lastRep(r)>=REP_GAP)));}
 function repHint(r){var n=repN(r); if(r&&r.statut==='boite')return 'Calendrier déposé dans la boîte aux lettres.'; if(!n)return ''; if(boiteSwap(r))return ''; if(n>=REP_SWAP)return 'Prochaine visite (1 h minimum) : boîte aux lettres'; return 'Repasses comptées : '+n+'/'+REP_SWAP+' avant la boîte aux lettres';}
 function slug(s){return s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
@@ -1185,7 +1186,7 @@ function tilesSvg(vb){
 }
 
 /* recherche et téléchargement des adresses */
-var DBG=[], VERSION='7.6';
+var DBG=[], VERSION='7.7';
 function fetchJ(url,ms){var c=new AbortController(), t=setTimeout(function(){c.abort();},ms||15000); return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t); if(!r.ok){DBG.push(url.split('?')[0].replace('https://','')+' → http '+r.status); throw new Error('http'+r.status);} return r;},function(e){clearTimeout(t); DBG.push(url.split('?')[0].replace('https://','')+' → '+((e&&(e.message||e.name))||'erreur')); throw e;});}
 var DB=null, DBP=null, HAMS=[], HAMK={};
 function loadDB(){
@@ -2684,7 +2685,7 @@ function saveSheet(){
   var r0=state.ventes[S.id]; if(r0&&r0.par)rec.par=r0.par;
   var rp=((r0&&r0.rep)||[]).slice(), msg='Enregistré', ms=2200, popBox=false;
   /* ancienne repasse notée sans compteur (anciennes versions) : on la compte quand même */
-  if(!rp.length&&r0&&r0.statut==='repasse'&&r0.ts&&Date.now()-r0.ts>=REP_GAP)rp.push(r0.ts);
+  if(!rp.length&&r0&&r0.statut==='repasse'&&r0.ts)rp.push(r0.ts);
   if(st==='boite'&&!(r0&&r0.statut==='boite')&&!boiteSwap(r0)){$('#err').textContent='Il faut d\'abord 2 repasses espacées d\'1 h.'; return;}
   if(st==='repasse'){var last=rp.length?rp[rp.length-1]:0;
     if(!last||rec.ts-last>=REP_GAP){rp.push(rec.ts); if(rp.length===REP_NEED){rec.statut='boite'; st='boite'; msg='Enregistré en boîte aux lettres'; ms=1500; popBox=true;} else msg='Repasse '+rp.length+' sur '+REP_SWAP+' notée';}
