@@ -403,12 +403,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.2</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.3</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v7.2</p>
+  <p class="sub">Calendriers des pompiers · v7.3</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -759,7 +759,6 @@ function secBarHTML(){
     return h;}
   if(L.length){h+='<div class="mapchips sgchips" role="group" aria-label="Secteurs"><button type="button" data-a="sgsel" aria-pressed="'+(!SE.sel)+'">Tous les secteurs</button>'
     +L.map(function(s){var st=secStats(s); return '<button type="button" data-a="sgsel" data-id="'+s.id+'" aria-pressed="'+(SE.sel===s.id)+'"><i class="sgdot" style="background:'+cols[s.id]+'"></i>'+esc(s.nom)+' <small>'+st.f+'/'+st.n+'</small></button>';}).join('')+'</div>';}
-  if(canSect())h+='<button type="button" class="carbtn" data-a="sgedit" style="background:#455a64">✏️ '+(L.length?'Modifier les secteurs':'Créer des secteurs')+'</button>';
   return h;}
 function secDraw(){var g=$('#msec'), svg=$('#mapsvg'); if(!g)return; var L=secs(); if(!L.length||!mp.vb){g.innerHTML=''; return;}
   var u=mp.vb[2]/(svg.clientWidth||360), cols=secCols(), f=function(v){return v.toFixed(1);}, h='', ed=SE.edit&&canSect();
@@ -1021,7 +1020,7 @@ function menuPanel(){
   var cur=tourOf(T.cur); if(!cur)return mainMenuPanel();
   var tt=tourTotal(cur.code), role=T.admin?'Tu es administrateur de l\'app':(canArchive()?'Tu es administrateur':''), h=panelHead('Paramètres de la tournée','');
   h+='<div class="hero2"><b>'+dot('tour:'+cur.code,dotState('tour:'+cur.code))+esc(cur.nom)+'</b><small>'+(role?esc(role)+' · ':'')+pl(tt.n,'vente','ventes')+' · '+eur(tt.s)+'</small>'
-   +'<div class="acts2"><button type="button" data-a="share">Partager</button><button type="button" data-a="part">Participants</button>'+(canCreate()&&GEO?'<button type="button" data-a="rues">Rues</button>':'')+'</div>'
+   +'<div class="acts2"><button type="button" data-a="share">Partager</button><button type="button" data-a="part">Participants</button>'+(canCreate()&&GEO?'<button type="button" data-a="rues">Rues</button>':'')+(canSect()?'<button type="button" data-a="sgopen">Secteurs</button>':'')+'</div>'
    +'<button type="button" class="lnk2" data-a="rename">Renommer</button></div>';
   var rows=mrow('sauv','Restaurer une sauvegarde',esc(svLastTxt(cur.code)));
   if(canArchive()&&!(T.list.filter(function(x){return x.code===T.cur&&x.cid;})[0]))rows+=mrow('histo','Historique de la tournée');
@@ -1185,7 +1184,7 @@ function tilesSvg(vb){
 }
 
 /* recherche et téléchargement des adresses */
-var DBG=[], VERSION='6.8';
+var DBG=[], VERSION='7.3';
 function fetchJ(url,ms){var c=new AbortController(), t=setTimeout(function(){c.abort();},ms||15000); return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t); if(!r.ok){DBG.push(url.split('?')[0].replace('https://','')+' → http '+r.status); throw new Error('http'+r.status);} return r;},function(e){clearTimeout(t); DBG.push(url.split('?')[0].replace('https://','')+' → '+((e&&(e.message||e.name))||'erreur')); throw e;});}
 var DB=null, DBP=null, HAMS=[], HAMK={};
 function loadDB(){
@@ -1334,6 +1333,7 @@ function submitNew(){
       var vs={}; g.streets.forEach(function(s){vs[s.v]=1;}); g.villages=g.villages.filter(function(v){return vs[v];}); if(!g.villages.length)g.villages=sel.map(function(c){return c.nom;});}
     var code=createTour(nom,g);
     toast(g.streets.length?pl(g.streets.length,'rue récupérée','rues récupérées'):'Tournée créée'); registerTour(code,nom);
+    if(g.streets.length)setTimeout(function(){if(canSect()&&!$('#dlg'))showDlg('<h3>Découper en secteurs ?</h3><p>Tu peux dessiner des secteurs sur la carte pour répartir la tournée entre les équipes.</p><p class="hint">Tu pourras aussi le faire plus tard : Paramètres de la tournée › Secteurs.</p><button type="button" class="primary" data-a="sgopen">Créer des secteurs</button><button type="button" data-a="dlgno" style="width:100%;min-height:48px;margin-top:8px;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:inherit;font-size:16px;font-weight:700;cursor:pointer">Pas maintenant</button>');},1200);
   });
 }
 
@@ -2741,6 +2741,7 @@ document.addEventListener('click',function(e){
   else if(a==='carnext'){if(CARRUN)navGo(CARRUN.k,CARNEXT);}
   else if(a==='csnew')secStart();
   else if(a==='csok')secOk();
+  else if(a==='sgopen'){var dz=$('#dlg'); if(dz)dz.remove(); closeSheet(); if(canSect()){state.view='carte'; SE.edit=true; SE.sel=null; SE.vi=-1; if(!secById(SE.cur))SE.cur=null; render(); var bz=$('#sgbar'); if(bz)bz.scrollIntoView({block:'start'});}}
   else if(a==='sgedit'){if(canSect()){SE.edit=true; SE.sel=null; SE.vi=-1; if(!secById(SE.cur))SE.cur=null; render(); var b=$('#sgbar'); if(b)b.scrollIntoView({block:'start'});}}
   else if(a==='sgdone'){SE.edit=false; SE.vi=-1; render();}
   else if(a==='sgnew'){if(canSect())secNew();}
