@@ -403,12 +403,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.5</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.6</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v7.5</p>
+  <p class="sub">Calendriers des pompiers · v7.6</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -568,7 +568,7 @@ function posStop(){
 function posPref(){try{return localStorage.getItem('poson');}catch(e){return null;}}
 function posPrefSet(v){try{localStorage.setItem('poson',v);}catch(e){}}
 /* position : une fois activée, elle se rallume toute seule à chaque ouverture */
-function posAuto(){if(POSW!=null)return; var p=posPref(); if(p==='1')posStart(true); else if(p==null&&!posAuto.asked){posAuto.asked=true; setTimeout(function(){if(!$('#dlg'))posAskDlg();},900);}}
+function posAuto(){if(POSW!=null||posAuto.failed)return; var p=posPref(); if(p==='1')posStart(true); else if(p==null&&!posAuto.asked){posAuto.asked=true; setTimeout(function(){if(!$('#dlg'))posAskDlg();},900);}}
 function posAskDlg(){showDlg('<h3>Ta position</h3><p>Pour te voir sur la carte et calculer le trajet en voiture, l\'appli a besoin de ta position.</p>'
   +'<p class="hint">Tu l\'actives une seule fois : elle se rallumera toute seule à chaque ouverture de l\'appli. Ta position reste sur ton téléphone, elle n\'est envoyée à personne.</p>'
   +'<p class="hint">Ton téléphone va ensuite te demander l\'autorisation : choisis <b>« Autoriser lorsque l\'app est active »</b> (ou « Autoriser »).</p>'
@@ -581,10 +581,11 @@ function posStart(auto){
   POSW=navigator.geolocation.watchPosition(function(p){
     POS={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};
     if(!POSOR&&p.coords.heading!=null&&!isNaN(p.coords.heading)&&(p.coords.speed||0)>0.7)POSH=p.coords.heading;
-    if(first){first=false; var xy=pxy([POS.lat,POS.lon]), vb=mp.vb||fullVB(), w=Math.min(vb[2],260), h=w/ASPECT;
+    if(first&&posStart.centered){first=false; posDraw();}
+    if(first){first=false; posStart.centered=true; var xy=pxy([POS.lat,POS.lon]), vb=mp.vb||fullVB(), w=Math.min(vb[2],260), h=w/ASPECT;
       var f=fullVB(); if(xy[0]>f[0]-400&&xy[0]<f[0]+f[2]+400&&xy[1]>f[1]-400&&xy[1]<f[1]+f[3]+400){mp.vb=[xy[0]-w/2,xy[1]-h/2,w,h]; mapDraw();} else {if(!auto)toast('Tu es loin de la tournée'); posDraw();}}
     else posDraw();
-  },function(er){posStop(); if(er&&er.code===1){posPrefSet('0'); toast('Position refusée : autorise-la dans Réglages > Confidentialité > Service de localisation, puis touche ◎ sur la carte.',6000);} else if(!auto)toast('Position introuvable pour l’instant');},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+  },function(er){posStop(); if(auto)posAuto.failed=true; if(er&&er.code===1){posPrefSet('0'); toast('Position refusée : autorise-la dans Réglages > Confidentialité > Service de localisation, puis touche ◎ sur la carte.',6000);} else if(!auto)toast('Position introuvable pour l’instant');},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
   var go=function(){window.addEventListener('deviceorientationabsolute',posHead,true); window.addEventListener('deviceorientation',posHead,true);};
   try{
     go();
@@ -1184,7 +1185,7 @@ function tilesSvg(vb){
 }
 
 /* recherche et téléchargement des adresses */
-var DBG=[], VERSION='7.5';
+var DBG=[], VERSION='7.6';
 function fetchJ(url,ms){var c=new AbortController(), t=setTimeout(function(){c.abort();},ms||15000); return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t); if(!r.ok){DBG.push(url.split('?')[0].replace('https://','')+' → http '+r.status); throw new Error('http'+r.status);} return r;},function(e){clearTimeout(t); DBG.push(url.split('?')[0].replace('https://','')+' → '+((e&&(e.message||e.name))||'erreur')); throw e;});}
 var DB=null, DBP=null, HAMS=[], HAMK={};
 function loadDB(){
@@ -2667,9 +2668,7 @@ function inhYes(){
 function mapAfter(){
   if(state.view!=='carte'||!mp.from)return;
   var id=mp.from; mp.from=null; if(!DATA[id])return;
-  var done=streetNums(id).every(function(n){return !!state.ventes[rid(id,n)];});
-  if(done){mp.sel=null; mp.vb=fullVB();} else {mp.sel=id; mp.vb=streetVB(id);}
-  render();
+  render(); /* la carte reste exactement où elle était */
 }
 function closeSheet(){CARFROM=false; stopScan(); $('#sheet').hidden=true; $('#sheet').innerHTML=''; document.body.classList.remove('lock'); S=null;}
 function parseAmount(v){var n=parseFloat(String(v).replace(',','.').replace(/[^\d.]/g,'')); return isFinite(n)&&n>0?Math.round(n*100)/100:null;}
