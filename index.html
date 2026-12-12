@@ -402,12 +402,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v6.8</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v6.9</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v6.8</p>
+  <p class="sub">Calendriers des pompiers · v6.9</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -483,7 +483,29 @@ function mapUrl(q){
   return 'https://www.google.com/maps/search/?api=1&query='+(typeof q==='object'?q.ll[0]+','+q.ll[1]:encodeURIComponent(q));
 }
 function mapUrlOld(q){if(typeof q==='object')return 'https://www.openstreetmap.org/?mlat='+q.ll[0]+'&mlon='+q.ll[1]+'#map=19/'+q.ll[0]+'/'+q.ll[1]; return 'https://www.openstreetmap.org/search?query='+encodeURIComponent(q);}
-function linkBtns(q,planLabel,wazeLabel){return '<a class="lk" href="'+esc(mapUrl(q))+'" target="_blank" rel="noopener">'+(IOS?planLabel:'Google Maps')+'</a><a class="lk go" href="'+esc(wazeUrl(q))+'" target="_blank" rel="noopener">'+wazeLabel+'</a>';}
+var NAVQ={}, NAVQN=0;
+function linkBtns(q,planLabel,wazeLabel){var id='q'+(++NAVQN); NAVQ[id]=q; return '<a class="lk" href="'+esc(mapUrl(q))+'" target="_blank" rel="noopener">'+(IOS?planLabel:'Google Maps')+'</a><button type="button" class="lk go" data-a="navpick" data-q="'+id+'">GPS ▸</button>';}
+/* ouvre l'appli de GPS choisie : liens directs (waze://, maps://, comgooglemaps://) plus fiables que les liens web sur iPhone */
+function navUrl(k,q){var o=typeof q==='object', ll=o?q.ll[0]+','+q.ll[1]:'', t=o?ll:encodeURIComponent(q);
+  if(k==='waze')return o?'waze://?ll='+ll+'&navigate=yes':'waze://?q='+t+'&navigate=yes';
+  if(k==='plans')return IOS?'maps://?daddr='+t+'&dirflg=d':'https://maps.apple.com/?daddr='+t+'&dirflg=d';
+  if(k==='gmaps')return IOS?'comgooglemaps://?daddr='+t+'&directionsmode=driving':'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+t;
+  if(k==='tomtom'&&o)return 'tomtomgo://x-callback-url/navigate?destination='+ll;
+  if(k==='sygic'&&o)return 'com.sygic.aura://coordinate|'+q.ll[1]+'|'+q.ll[0]+'|drive';
+  return '';}
+function openApp(url,name){var hid=false, f=function(){if(document.hidden)hid=true;};
+  document.addEventListener('visibilitychange',f);
+  setTimeout(function(){document.removeEventListener('visibilitychange',f); if(!hid&&!document.hidden)toast(name+' ne s\'est pas ouvert : vérifie qu\'il est installé, ou choisis une autre appli.',5000);},2500);
+  location.href=url;}
+function copyAdr(txt){var done=function(){toast('Adresse copiée : '+txt+'. Colle-la dans ton appli de navigation.',5000);};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,function(){toast(txt,6000);}); else toast(txt,6000);}
+var NAVDST=null;
+function navPick(q){NAVDST=q; var last=navLast(), apps=NAVAPPS.slice().sort(function(a,b){return (b.k===last)-(a.k===last);});
+  showDlg('<h3>Ouvrir avec</h3><p>Choisis ton appli de GPS :</p><div class="navl">'+apps.map(function(a){return '<button type="button" data-a="navto" data-k="'+a.k+'"'+(a.k===last?' class="last"':'')+'>'+esc(a.n)+(a.k===last?' ✓':'')+'</button>';}).join('')+'</div><button type="button" class="primary" data-a="dlgno">Annuler</button>');}
+function navTo(k){var q=NAVDST, dg=$('#dlg'); if(dg)dg.remove(); if(!q)return; try{localStorage.setItem('navapp',k);}catch(e){}
+  var a=NAVAPPS.filter(function(x){return x.k===k;})[0], u=navUrl(k,q);
+  if(!u){copyAdr(typeof q==='object'?q.ll[0]+', '+q.ll[1]:q); return;}
+  openApp(u,a?a.n:'L\'appli');}
 
 /* ---------- plan des maisons ---------- */
 var LAT0=47.5488, LON0=6.5895, KX=Math.cos(LAT0*Math.PI/180), ASPECT=1.2;
@@ -707,23 +729,25 @@ function carAfter(id,lat,lon,wait){if(!CARRUN)return; var l=CARRUN.left.filter(f
   if(l.length){CARRUN.left=l; carRunSet(CARRUN); return;}
   if(!repList().ok.length){carRunSet(null); setTimeout(function(){toast('Bravo, toutes les maisons sont faites ! Guidage terminé.',5000);},2300); return;}
   if(wait){toast('Ferme ce message puis touche « En voiture » pour la suite.',4000); carRunSet(null); return;}
-  setTimeout(function(){navGo(CARRUN.k,[lat,lon]);},1200); return true;}
+  var k=CARRUN.k, an=NAVAPPS.filter(function(x){return x.k===k;})[0];
+  setTimeout(function(){CARNEXT=[lat,lon]; showDlg('<h3>Maison suivante</h3><p style="font-size:19px">Touche le bouton pour relancer '+esc(an?an.n:'le GPS')+' vers la suite.</p><button type="button" class="primary" data-a="carnext">Y aller avec '+esc(an?an.n:'le GPS')+'</button><div class="btnrow"><button type="button" data-a="carnav">Voir la liste</button><button type="button" data-a="csstop">Arrêter</button></div>');},900); return true;}
+var CARNEXT=null;
 function navGo(k,from0){try{localStorage.setItem('navapp',k);}catch(e){}
   var dg=$('#dlg'); if(dg)dg.remove();
   var go=function(from){var L=repOrder(repList().ok,from); if(!L.length){toast('Aucune maison à faire pour l\'instant.'); return;}
     var h=L[0], ll=h.lat+','+h.lon, url='';
     carRunSet({k:k,left:(k==='gmaps'?L.slice(0,9):[h]).map(function(x){return rid(x.rue,x.n);})});
-    if(k==='waze')url='https://waze.com/ul?ll='+ll+'&navigate=yes';
-    else if(k==='plans')url='https://maps.apple.com/?daddr='+ll+'&dirflg=d';
+    if(k==='waze'||k==='plans')url=navUrl(k,{ll:[h.lat,h.lon]});
+    else if(k==='gmaps'&&L.length===1)url=navUrl(k,{ll:[h.lat,h.lon]});
     else if(k==='gmaps'){var G=L.slice(0,9), dst=G[G.length-1], wp=G.slice(0,-1).map(function(x){return x.lat+','+x.lon;}).join('|');
       url='https://www.google.com/maps/dir/?api=1&travelmode=driving'+(from?'&origin='+from[0]+','+from[1]:'')+'&destination='+dst.lat+','+dst.lon+(wp?'&waypoints='+encodeURIComponent(wp):'');
       if(L.length>9)toast('Les 9 premières maisons sont lancées. Reviens ici pour les suivantes.',4000);}
     else if(k==='tomtom')url='tomtomgo://x-callback-url/navigate?destination='+ll;
     else if(k==='sygic')url='com.sygic.aura://coordinate|'+h.lon+'|'+h.lat+'|drive';
-    else{var txt=h.adr; var done=function(){toast('Adresse copiée : '+txt+'. Colle-la dans ton appli de navigation.',5000);};
-      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,function(){toast(txt,6000);}); else toast(txt,6000); return;}
-    if(k!=='gmaps')toast('Direction : '+h.adr,3000);
-    location.href=url;};
+    else{copyAdr(h.adr); return;}
+    var an=NAVAPPS.filter(function(x){return x.k===k;})[0];
+    if(/^https:/.test(url)){location.href=url; return;}
+    openApp(url,an?an.n:'L\'appli');};
   if(from0)go(from0); else withPos(go);}
 function mapBlock(){
   var chips='<div class="mapchips" role="group" aria-label="Zoomer sur une rue"><button type="button" data-a="mapzoom" aria-pressed="'+(!mp.sel)+'">Tout voir</button>'+mapStreets().map(function(s){return '<button type="button" data-a="mapzoom" data-id="'+s.id+'" aria-pressed="'+(mp.sel===s.id)+'">'+esc(s.nom)+'</button>';}).join('')+'</div>';
@@ -2635,6 +2659,9 @@ document.addEventListener('click',function(e){
   else if(a==='mapzoom'){if(mp.moved)return; var zid=t.dataset.id||null; if(zid&&mp.sel===zid)zid=null; mp.sel=zid; mp.vb=zid?streetVB(zid):fullVB(); render(); if(t.closest('.mc')){var ms=$('#mapsvg'); if(ms)ms.scrollIntoView({block:'center'});}}
   else if(a==='carnav')carDlg();
   else if(a==='navgo')navGo(t.dataset.k);
+  else if(a==='navpick')navPick(NAVQ[t.dataset.q]);
+  else if(a==='navto')navTo(t.dataset.k);
+  else if(a==='carnext'){if(CARRUN)navGo(CARRUN.k,CARNEXT);}
   else if(a==='csnew')secStart();
   else if(a==='csok')secOk();
   else if(a==='csstop'){carRunSet(null); toast('Guidage auto arrêté'); carDlg();}
