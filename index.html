@@ -325,6 +325,7 @@ input[type=text]{width:100%}
 .pk{display:flex;align-items:center;gap:14px;padding:14px 16px;margin:8px 0;border:1px solid var(--line,#333);border-radius:14px;cursor:pointer}
 .pk input{flex:0 0 22px;width:22px;height:22px;margin:0}
 .pk .rn{flex:1;min-width:0;font-size:20px;line-height:1.2}
+#rb-go:disabled{opacity:.45}
 .pk small{display:block;font-size:14px;opacity:.7;margin-top:3px}
 .hero2{background:var(--fg); color:var(--bg); border-radius:16px; padding:16px}
 .hero2 b{display:block; font-size:20px; line-height:1.2}
@@ -404,12 +405,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.8</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.9</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v7.8</p>
+  <p class="sub">Calendriers des pompiers · v7.9</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -758,6 +759,7 @@ function secBarHTML(){
      +'<div class="secbtns"><button type="button" class="go" data-a="sgnew">+ Nouveau secteur</button><button type="button" data-a="sgdone">Terminer</button></div>'
      +(c?'<div class="secbtns"><button type="button" data-a="sgren">Renommer</button>'+(SE.vi>-1&&c.pts.length>3?'<button type="button" data-a="sgvdel">Enlever le coin</button>':'')+'<button type="button" data-a="sgdelask" style="color:#d93025">Supprimer</button></div>':'')
      +(L.length?'<button type="button" class="lk" data-a="sgrues" style="background:none;border:0;padding:4px 0;font-size:15px;text-align:left;cursor:pointer">Garder dans la tournée seulement les rues des secteurs</button>':'')
+     +(canCreate()?'<div class="secbtns"><button type="button" data-a="rback" data-from="sect" style="grid-column:1/-1">Remettre des rues supprimées</button></div>':'')
      +'<p class="hint" style="margin:0">Tire les ronds blancs pour bouger un coin, tire les petits + pour ajouter un coin (et faire n\'importe quelle forme), glisse l\'intérieur pour déplacer tout le secteur. Touche un coin puis « Enlever le coin » pour le retirer.</p></div>';
     return h;}
   if(L.length){h+='<div class="mapchips sgchips" role="group" aria-label="Secteurs"><button type="button" data-a="sgsel" aria-pressed="'+(!SE.sel)+'">Tous les secteurs</button>'
@@ -1187,7 +1189,7 @@ function tilesSvg(vb){
 }
 
 /* recherche et téléchargement des adresses */
-var DBG=[], VERSION='7.8';
+var DBG=[], VERSION='7.9';
 function fetchJ(url,ms){var c=new AbortController(), t=setTimeout(function(){c.abort();},ms||15000); return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t); if(!r.ok){DBG.push(url.split('?')[0].replace('https://','')+' → http '+r.status); throw new Error('http'+r.status);} return r;},function(e){clearTimeout(t); DBG.push(url.split('?')[0].replace('https://','')+' → '+((e&&(e.message||e.name))||'erreur')); throw e;});}
 var DB=null, DBP=null, HAMS=[], HAMK={};
 function loadDB(){
@@ -2120,18 +2122,18 @@ function maisonAdd(){
   var picks=[].slice.call(document.querySelectorAll('#sheet input[name=mz]:checked')).map(function(i){return MAIS[+i.value];}).filter(Boolean);
   if(!picks.length){toast('Coche au moins une adresse.'); return;}
   GEO.streets=GEO.streets||[]; GEO.pts=GEO.pts||{}; GEO.communes=GEO.communes||[]; GEO.villages=GEO.villages||[];
-  var added=0;
+  var added=0, ids=[];
   picks.forEach(function(m){
     var cc=m.c.c, vil=m.c.n, id=null;
     GEO.streets.forEach(function(s){if(!id&&norm(s.nom)===norm(m.v)&&norm(s.v||'')===norm(vil))id=s.id;});
     if(!id){var base=(slug(m.v)||'rue')+'-'+cc, k=1; id=base; var ex={}; GEO.streets.forEach(function(s){ex[s.id]=1;}); while(ex[id])id=base+'-'+(++k);
       GEO.streets.push({id:id,nom:m.v,g:ROAD_RE.test(m.v)?'r':'l',v:vil,cc:cc}); GEO.streets.sort(function(a,b){return a.nom.localeCompare(b.nom,'fr');}); GEO.pts[id]={};}
-    if(!GEO.pts[id][m.n]){GEO.pts[id][m.n]=[Math.round(m.la*1e6)/1e6,Math.round(m.lo*1e6)/1e6]; added++;}
+    ids.push(id); if(!GEO.pts[id][m.n]){GEO.pts[id][m.n]=[Math.round(m.la*1e6)/1e6,Math.round(m.lo*1e6)/1e6]; added++;}
     if(!GEO.communes.some(function(c){return c.code===cc;}))GEO.communes.push({nom:vil,code:cc,cp:m.c.cp||''});
     if(GEO.villages.indexOf(vil)<0)GEO.villages.push(vil);
   });
-  var vb=mp.vb&&mp.vb.slice(); state.config.geo=GEO; applyGeo(state.config); mp.vb=vb; mp.tk='';
-  saveLocal(); var code=T.cur; cloudDo(function(){return docRef(code).set({geo:JSON.stringify(GEO)},{merge:true});});
+  var vb=mp.vb&&mp.vb.slice(); state.config.geo=GEO; applyGeo(state.config); ids.forEach(showRue); mp.vb=vb; mp.tk='';
+  saveLocal(); var code=T.cur; cloudDo(function(){return docRef(code).set({cfg:cfgJSON(state.config),geo:JSON.stringify(GEO)},{merge:true});});
   closeSheet(); requestRender(); setTimeout(function(){mapDraw();},50);
   toast(added?(added===1?'Maison ajoutée à la tournée':added+' maisons ajoutées'):'Déjà dans la tournée');
 }
@@ -2140,15 +2142,16 @@ function maisonAdd(){
 function rueCount(id){var n=0; Object.keys(state.ventes).forEach(function(k){if(state.ventes[k].rue===id)n++;}); return n;}
 function ruesAdminPanel(){
   if(!canCreate()){toast('Réservé aux administrateurs.'); return;}
-  var rows=allStreets().map(function(s){var nb=streetNums(s.id).length, ve=rueCount(s.id);
+  var rows=visibleStreets().map(function(s){var nb=streetNums(s.id).length, ve=rueCount(s.id);
     return '<div class="mr" style="display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line,#333)"><div style="flex:1;min-width:0"><div style="font-size:18px;line-height:1.2">'+esc(s.nom)+'</div><div class="note" style="margin:2px 0 0">'+esc(villageOf(s.id)||'')+' · '+pl(nb,'maison','maisons')+(ve?' · '+pl(ve,'passage noté','passages notés'):'')+'</div></div>'
      +(ve?'<span class="note" style="margin:0;text-align:right">Contient des ventes</span>':'<button type="button" class="lk" data-a="ruedel" data-id="'+esc(s.id)+'" style="color:var(--accent)">Supprimer</button>')+'</div>';}).join('');
-  openPanel(panelHead('Rues de la tournée','Seules les rues sans vente peuvent être supprimées')+(rows||'<p class="hint">Aucune rue.</p>'));
+  openPanel(panelHead('Rues de la tournée','Seules les rues sans vente peuvent être supprimées')+(GEO?'<button type="button" class="btn" data-a="rback" data-from="rues" style="width:100%;margin:0 0 14px">Remettre des rues supprimées</button>':'')+(rows||'<p class="hint">Aucune rue.</p>'));
 }
 function rueDel(btn){
   var id=btn.dataset.id; if(!canCreate())return;
   if(rueCount(id)){toast('Cette rue contient des ventes.'); return;}
   if(!armed(btn,1500))return;
+  rueTrash(id);
   if(GEO){GEO.streets=(GEO.streets||[]).filter(function(s){return s.id!==id;}); delete GEO.pts[id];}
   state.config.custom=(state.config.custom||[]).filter(function(s){return s.id!==id;}); if(state.config.villages)delete state.config.villages[id];
   if(state.config.rues)state.config.rues=state.config.rues.filter(function(x){return x!==id;});
@@ -2157,6 +2160,69 @@ function rueDel(btn){
   saveLocal(); var code=T.cur; cloudDo(function(){var o={cfg:cfgJSON(state.config)}; if(GEO)o.geo=JSON.stringify(GEO); return docRef(code).set(o,{merge:true});});
   if(btn.dataset.from){state.street=null; state.prune=false; render(); window.scrollTo(0,0);} else ruesAdminPanel();
   requestRender(); toast('Rue supprimée');
+}
+
+/* ---------- remettre des rues supprimées (administrateur) ----------
+   3 origines : rues masquées par les secteurs (config.rues), rues supprimées à la main (config.suppr),
+   rues de la base d'adresses absentes de la tournée (décochées à la création ou supprimées avant la v7.9) */
+var RB={L:[],from:'',n:0};
+function showRue(id){var r=state.config.rues; if(!r)return; if(r.indexOf(id)<0)r.push(id); if(allStreets().every(function(s){return r.indexOf(s.id)>-1;}))state.config.rues=null;}
+function rueTrash(id){
+  var st=streetById(id); if(!st||!GEO)return; var c=state.config, g=(GEO.streets||[]).filter(function(s){return s.id===id;})[0];
+  var o={id:id,nom:st.nom,g:st.g||'r',v:villageOf(id)||'',pts:(GEO.pts||{})[id]||{}}; if(!g)o.cu=1; if(g&&g.cc)o.cc=g.cc;
+  if(((c.numeros||{})[id]||[]).length)o.num=c.numeros[id]; if(((c.hidden||{})[id]||[]).length)o.hid=c.hidden[id];
+  c.suppr=(c.suppr||[]).filter(function(x){return x.id!==id;}).concat([o]);}
+function rueKey(nom,v){return norm(nom).trim()+'|'+norm(v).trim();}
+function ruesBackList(){
+  var out=[], have={}, vis={}; visibleStreets().forEach(function(s){vis[s.id]=1;});
+  allStreets().forEach(function(s){have[rueKey(s.nom,villageOf(s.id))]=1; if(!vis[s.id])out.push({t:'m',id:s.id,nom:s.nom,v:villageOf(s.id)||'',nb:streetNums(s.id).length,pts:DATA[s.id]||{}});});
+  (GEO.streets||[]).forEach(function(s){if(s.cc)have[rueKey(s.nom,'#'+s.cc)]=1;});
+  (state.config.suppr||[]).forEach(function(o){var k=rueKey(o.nom,o.v); if(have[k]||streetById(o.id))return; have[k]=1;
+    var n={}; Object.keys(o.pts||{}).concat(o.num||[]).forEach(function(x){n[x]=1;}); (o.hid||[]).forEach(function(x){delete n[x];});
+    out.push({t:'s',o:o,nom:o.nom,v:o.v,nb:Object.keys(n).length,pts:o.pts||{}});});
+  /* un village voisin dont on n'a pris que des maisons à l'unité (appui long) n'a pas de rues « supprimées » */
+  var cs=(GEO.communes||[]).filter(function(c){if(!c.code)return false; var S=GEO.streets||[]; return !S.some(function(s){return s.cc===c.code;})||S.some(function(s){return !s.cc&&norm(s.v)===norm(c.nom);});});
+  return Promise.all(cs.map(function(c){return loadAddresses(c.code).catch(function(){RB.err=true; return [];});})).then(function(lists){
+    cs.forEach(function(c,i){if(!lists[i].length)return; var g=buildGeo([c],[lists[i]]);
+      g.streets.forEach(function(s){var k=rueKey(s.nom,s.v); if(have[k]||have[rueKey(s.nom,'#'+c.code)])return; have[k]=1;
+        out.push({t:'b',s:s,nom:s.nom,v:s.v,nb:Object.keys(g.pts[s.id]).length,pts:g.pts[s.id]});});});
+    return out.sort(function(a,b){return a.nom.localeCompare(b.nom,'fr')||a.v.localeCompare(b.v,'fr');});});
+}
+function secNomsOf(pts){var m={}; Object.keys(pts).forEach(function(n){var p=pxy(pts[n]), id=secOfPt(p[0],p[1]); if(id)m[id]=1;}); return secs().filter(function(s){return m[s.id];}).map(function(s){return s.nom;});}
+function ruesBackPanel(from){
+  if(!GEO||!canCreate()){toast('Réservé aux administrateurs.'); return;}
+  var tk=++RB.n, code=T.cur; RB.from=from||''; RB.L=[]; RB.err=false;
+  openPanel(panelHead('Remettre des rues','Rues qui ne sont plus dans la tournée')+'<div id="rb-box"><p class="hint">Recherche des rues…</p></div>');
+  ruesBackList().then(function(L){
+    var b=$('#rb-box'); if(!b||tk!==RB.n||code!==T.cur)return; RB.L=L;
+    var warn=RB.err?'<p class="hint" style="color:var(--accent)">La base d\'adresses n\'a pas pu être chargée : il manque peut-être des rues. Réessaie avec du réseau.</p>':'';
+    if(!L.length){b.innerHTML=warn+'<p class="hint">Aucune rue à remettre : elles sont toutes dans la tournée.</p>'; return;}
+    var mv=VILLAGES.length>1||L.some(function(x){return x.v!==L[0].v;});
+    b.innerHTML=warn+(L.length>12?'<input type="text" id="rb-q" autocomplete="off" placeholder="Chercher une rue…" aria-label="Chercher une rue" style="margin:0 0 6px">':'')
+     +L.map(function(x,i){var sn=secNomsOf(x.pts), ve=x.t==='m'?rueCount(x.id):0;
+       return '<label class="pk" data-q="'+esc(norm(x.nom+' '+x.v))+'"><input type="checkbox" name="rb" value="'+i+'"><span class="rn">'+esc(x.nom)+'<small>'+(mv?esc(x.v)+' · ':'')+pl(x.nb,'maison','maisons')+(ve?' · '+pl(ve,'passage noté','passages notés'):'')+(sn.length?' · dans '+esc(sn.join(', ')):'')+'</small></span></label>';}).join('')
+     +'<div style="position:sticky;bottom:0;background:var(--surface);padding:8px 0"><button type="button" class="primary" id="rb-go" data-a="rbackok" style="margin:0;font-size:22px" disabled>Coche les rues à remettre</button></div>';
+  });
+}
+function rbCount(){var n=document.querySelectorAll('#sheet input[name=rb]:checked').length, b=$('#rb-go'); if(b){b.disabled=!n; b.textContent=n?'Remettre '+pl(n,'rue','rues'):'Coche les rues à remettre';}}
+function ruesBackOk(){
+  if(!GEO||!canCreate())return;
+  var P=[].slice.call(document.querySelectorAll('#sheet input[name=rb]:checked')).map(function(i){return RB.L[+i.value];}).filter(Boolean); if(!P.length)return;
+  var c=state.config, add=[]; GEO.streets=GEO.streets||[]; GEO.pts=GEO.pts||{}; GEO.villages=GEO.villages||[];
+  ['custom'].forEach(function(k){c[k]=c[k]||[];}); ['numeros','hidden','villages'].forEach(function(k){c[k]=c[k]||{};});
+  P.forEach(function(x){
+    if(x.t==='m'){add.push(x.id); return;}
+    var o=x.o||x.s, id=o.id, k=1; while(streetById(id)||GEO.pts[id]||add.indexOf(id)>-1)id=o.id+'-'+(++k);
+    if(o.cu){c.custom.push({id:id,nom:o.nom,g:o.g}); if(Object.keys(x.pts).length)GEO.pts[id]=x.pts;}
+    else{var s={id:id,nom:o.nom,g:o.g,v:o.v}; if(o.cc)s.cc=o.cc; GEO.streets.push(s); GEO.pts[id]=x.pts;}
+    if(o.v)c.villages[id]=o.v; if(o.v&&GEO.villages.indexOf(o.v)<0)GEO.villages.push(o.v);
+    if(o.num)c.numeros[id]=o.num; if(o.hid)c.hidden[id]=o.hid; add.push(id);});
+  var ks={}; P.forEach(function(x){ks[rueKey(x.nom,x.v)]=1;}); if(c.suppr)c.suppr=c.suppr.filter(function(o){return !ks[rueKey(o.nom,o.v)];});
+  GEO.streets.sort(function(a,b){return a.nom.localeCompare(b.nom,'fr');});
+  c.geo=GEO; applyGeo(c); add.forEach(showRue);
+  saveLocal(); var code=T.cur; cloudDo(function(){return docRef(code).set({cfg:cfgJSON(c),geo:JSON.stringify(GEO)},{merge:true});});
+  if(RB.from==='rues')ruesAdminPanel(); else closeSheet();
+  requestRender(); toast(pl(add.length,'rue remise dans la tournée','rues remises dans la tournée'),3000);
 }
 
 /* ---------- adresses ajoutées à la main : placées sur la carte ---------- */
@@ -2856,6 +2922,8 @@ document.addEventListener('click',function(e){
   else if(a==='feuille')feuillePanel();
   else if(a==='feuilleprint')feuillePrint();
   else if(a==='ruedel')rueDel(t);
+  else if(a==='rback')ruesBackPanel(t.dataset.from);
+  else if(a==='rbackok')ruesBackOk();
   else if(a==='memall'){MEMALL[t.dataset.cid]=true; casLoad(t.dataset.cid);}
   else if(a==='casrefaire')casRefairePanel(t.dataset.cid);
   else if(a==='casrefok'){if(armed(t,1500))casRefaire(t.dataset.cid,t.dataset.ts,t);}
@@ -2924,9 +2992,10 @@ document.addEventListener('submit',function(e){
   else if(f.dataset.f==='addnum'){var v=$('#newnum').value.trim(); if(v){addNumbers(v); $('#newnum').value='';}}
   else if(f.dataset.f==='addlist'){var lt=$('#paste').value.trim(); if(lt){addNumbers(lt); $('#paste').value='';}}
   else if(f.dataset.f==='addstreet'){var nom=$('#ns-nom').value.trim(); if(!nom)return;
-    var id='c-'+Date.now().toString(36); state.config.custom.push({id:id,nom:nom.slice(0,60),g:'r'}); state.config.villages[id]=$('#ns-v').value; putCfg(); toast('Rue ajoutée');}
+    var id='c-'+Date.now().toString(36); state.config.custom.push({id:id,nom:nom.slice(0,60),g:'r'}); state.config.villages[id]=$('#ns-v').value; showRue(id); putCfg(); toast('Rue ajoutée');}
 });
 document.addEventListener('change',function(e){var t=e.target;
+  if(t.name==='rb'){rbCount(); return;}
   if(t.dataset&&t.dataset.a==='rue'){toggleRue(t.dataset.id,t.checked); return;}
   if(t.dataset&&t.dataset.a==='cslibre'){if(CARSEC){CARSEC.libre=t.checked; secCount();} return;}
   if(t.dataset&&t.dataset.a==='secchk'){var sl=$('#nt-seclist'); if(sl){if(t.checked){ntSecLoad();}else sl.innerHTML='';} return;}
@@ -2934,7 +3003,7 @@ document.addEventListener('change',function(e){var t=e.target;
   if(t.name==='pay'&&t.checked)document.querySelectorAll('#sheet input[name=pay]').forEach(function(x){if(x!==t)x.checked=false;});
   if(t.name==='st'){$('#vf').hidden=t.value!=='vendu'; var rf=$('#rf'); if(rf)rf.hidden=t.value!=='repasse'; var rb=$('#repsimb'); if(rb)rb.hidden=t.value!=='repasse';}
 });
-document.addEventListener('input',function(e){if(e.target.id==='nt-q')ntSearch(e.target.value); if(e.target.id==='nt-nom')NT.edited=true; if(e.target.id==='q'){state.q=e.target.value; $('#vlist').innerHTML=rowsVentes();}});
+document.addEventListener('input',function(e){if(e.target.id==='nt-q')ntSearch(e.target.value); if(e.target.id==='nt-nom')NT.edited=true; if(e.target.id==='rb-q'){var rq=norm(e.target.value).trim(); [].forEach.call(document.querySelectorAll('#rb-box .pk'),function(x){x.style.display=x.dataset.q.indexOf(rq)>-1?'':'none';});} if(e.target.id==='q'){state.q=e.target.value; $('#vlist').innerHTML=rowsVentes();}});
 document.addEventListener('focusout',function(){setTimeout(function(){if(pendingRender){var a=document.activeElement; if(!(a&&a.matches&&a.matches('#main input, #main select, #main textarea'))){pendingRender=false; render();}}},50);});
 document.addEventListener('change',function(e){
   if(e.target.id!=='restore'||!e.target.files||!e.target.files[0])return;
