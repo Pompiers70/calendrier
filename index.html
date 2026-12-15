@@ -405,12 +405,12 @@ input[type=text]{width:100%}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v7.9</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="132" height="132"><p class="sp-t">Tournée calendriers</p><p class="sp-b">Créé par Noah Fournier · v8.0</p></div>
 
 <header>
   <button type="button" class="menubtn" data-a="menu" aria-label="Menu des tournées"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="4.5" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="19.5" r="2.4" fill="currentColor"/></svg></button>
   <span class="bdg" id="bdg" hidden></span><h1 id="tname">Tournée calendriers</h1>
-  <p class="sub">Calendriers des pompiers · v7.9</p>
+  <p class="sub">Calendriers des pompiers · v8.0</p>
   <p class="sync" id="sync" role="status"></p>
 </header>
 <main id="main"></main>
@@ -1189,7 +1189,7 @@ function tilesSvg(vb){
 }
 
 /* recherche et téléchargement des adresses */
-var DBG=[], VERSION='7.9';
+var DBG=[], VERSION='8.0';
 function fetchJ(url,ms){var c=new AbortController(), t=setTimeout(function(){c.abort();},ms||15000); return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t); if(!r.ok){DBG.push(url.split('?')[0].replace('https://','')+' → http '+r.status); throw new Error('http'+r.status);} return r;},function(e){clearTimeout(t); DBG.push(url.split('?')[0].replace('https://','')+' → '+((e&&(e.message||e.name))||'erreur')); throw e;});}
 var DB=null, DBP=null, HAMS=[], HAMK={};
 function loadDB(){
@@ -1293,8 +1293,7 @@ function newPanel(){
   openPanel(panelHead('Nouvelle tournée','Cherche un village ou un hameau : les rues et les numéros sont récupérés automatiquement.')
    +'<form data-f="newt"><label class="fld" for="nt-q">Village (Haute-Saône)</label><input type="text" id="nt-q" autocomplete="off" placeholder="Village ou hameau (ex. : Vesoul, Esprels…)"><div id="nt-res"></div><div id="nt-sel" class="chips2"></div><div id="nt-sec"></div>'
    +'<label class="fld" for="nt-nom">Nom de la tournée</label><input type="text" id="nt-nom" autocomplete="off" value="'+esc(defName())+'">'+meField()
-   +'<p class="err" id="nt-err" role="alert"></p><p class="hint" id="nt-st" role="status"></p><p class="note" id="nt-dbg"></p><button type="submit" class="primary" id="nt-go" style="margin-top:6px">Créer la tournée</button></form>'
-   +'<button type="button" class="mi" data-a="presetcrev" style="margin-top:14px">Crevans et La Chapelle (déjà prêt)</button>');
+   +'<p class="err" id="nt-err" role="alert"></p><p class="hint" id="nt-st" role="status"></p><p class="note" id="nt-dbg"></p><button type="submit" class="primary" id="nt-go" style="margin-top:6px">Créer la tournée</button></form>');
 }
 function ntRefresh(){var s=$('#nt-sel'); if(s)s.innerHTML=selChips(); var n=$('#nt-nom'); if(n&&!NT.edited)n.value=defName(); NT.g=null; var sc=$('#nt-sec'); if(sc){var real=NT.sel.filter(function(c){return c.code;}); sc.innerHTML=real.length?'<label class="cb" style="margin:6px 0 10px"><input type="checkbox" data-a="secchk" id="nt-secchk"><span class="box">✕</span><span>Choisir seulement certaines rues (secteur)</span></label><div id="nt-seclist"></div>':'';}}
 function usedStreets(){
@@ -2943,7 +2942,6 @@ document.addEventListener('click',function(e){
   else if(a==='pickc'){var cc={nom:t.dataset.nom,code:t.dataset.code,lat:parseFloat(t.dataset.lat),lon:parseFloat(t.dataset.lon),cp:t.dataset.cp}; if(!NT.sel.some(function(x){return x.code===cc.code;}))NT.sel.push(cc); $('#nt-q').value=''; $('#nt-res').innerHTML=''; ntRefresh();}
   else if(a==='unpickc'){NT.sel=NT.sel.filter(function(x){return x.code!==t.dataset.code;}); ntRefresh();}
   else if(a==='newempty'){NT.sel=[]; $('#nt-q').value=''; submitNew();}
-  else if(a==='presetcrev'){var lg=legacy, cd=createTour('Crevans et La Chapelle',null); registerTour(cd,'Crevans et La Chapelle'); if(lg){var c0=loadT(cd); c0.ventes=lg.ventes; c0.cfg=Object.assign(defCfg(),lg.config); useT(cd); saveT(cd); if(fs)Object.keys(c0.ventes).forEach(function(k){putVente(c0.ventes[k]);}); putCfg(); render(); legacy=null;}}
   else if(a==='newt')newPanel();
   else if(a==='join'){joinPanel();}
   else if(a==='scan')startScan();
